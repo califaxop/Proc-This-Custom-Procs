@@ -329,6 +329,20 @@ Results (2.0.0 release candidate):
   `Popup`).
 - Checked again: the link window opens on top. 2.0.0 approved for release.
 
+## The Cooldown Manager check (2.3.0)
+
+`Check.lua`: 10 s after login (out of combat; retried while in combat), when the Cooldown Manager
+is off (`cooldownViewerEnabled`) or a buff or debuff an enabled rule watches isn't tracked there
+(`State.Tracked`, the rule editor's dot), a window (`UI.Popup`, the settings' design) says what to
+do; nothing when all is set. Left out: rows that need no Cooldown Manager (instant cast, health,
+mana, power, other rules) and target auras that aren't yours (it can't track those).
+"Don't show this again" (`cdmCheck.chat`) makes it a chat line. `/pt check` opens it any time.
+
+In game: with the Cooldown Manager off, the window should open about 10 s after login; with it on
+and a rule's buff not tracked, it should name that buff; with everything tracked, nothing.
+Assumed: 10 s is enough for the Cooldown Manager to fill in after login (a buff shown as not
+tracked when it is would mean it isn't).
+
 ## Testing
 
 ### Offline

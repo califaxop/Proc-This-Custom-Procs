@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0
+
+- New: the Cooldown Manager check at login. When the Cooldown Manager is off, or doesn't track a buff or debuff one of your rules watches, a window (in the settings' design) says what to turn on or add, naming them; nothing when all is set. "Don't show this again" makes it a chat line (Settings > Cooldown Manager turns the window back on). `/pt check` shows it any time.
+
 ## 2.2.0
 
 - A new settings window in the game's own Settings design, the same with any UI installed: the pages down the left (Rules, Settings, Help), the game's checkboxes, buttons and text boxes, white section headings, a search box. Rules: the list with its buttons beside it; click a rule to select it, Edit rule (or a double-click) opens it in its own window, the editor's full width.

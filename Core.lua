@@ -36,6 +36,7 @@ ns.DEFAULTS = {
   meleeWindow = 3,   -- seconds a melee hit on you counts as "being attacked in melee"
   -- (glowScale / glowStyle / glowAlpha: the old Look tab's one look for all rules; LoadDB copies
   -- them into each rule once, and nothing else reads them)
+  cdmCheck = { chat = false }, -- the Cooldown Manager check at login (2.3.0): chat = a chat line instead of the window
   chars = {},          -- each character's rules: chars["Name-Realm"] = { rules = {...}, class = "SHAMAN" }
 }
 -- A new character's first rules, on a fresh install (kept only if it knows the spell): the example

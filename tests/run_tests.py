@@ -823,5 +823,56 @@ def _():
     NS.OpenShare(); assert(_G.ProcThisShare._shown)
     """
 
+# ---------------------------------------------------------------------------------------------
+# The Cooldown Manager check (2.3.0)
+# ---------------------------------------------------------------------------------------------
+@test("check (2.3.0): the Cooldown Manager off: a window says so, even with no rules")
+def _():
+    """
+    MOCK.cdmOn = false
+    local C = NS.Check
+    local p = C.Problems()
+    assert(p and p.on == false, "off is a problem")
+    assert(C.Run() == "window")
+    assert(_G.ProcThisCheck and _G.ProcThisCheck._shown, "the window")
+    assert(C.Text(p):find("is off", 1, true), C.Text(p))
+    """
+
+@test("check (2.3.0): on, the rules' untracked buffs and debuffs are named; tracked, instant and others' auras aren't")
+def _():
+    """
+    MOCK.cdmOn = true
+    MOCK.cdm[945] = false   -- (Lightning Shield: tracked, not active now)
+    MOCK.Rule({ spell = "Lightning Bolt", auras = {
+      { name = "Lightning Shield", unit = "player", kind = "buff" },
+      { name = "Stormstrike", unit = "target", kind = "debuff" },
+      { name = "Curse of Agony", unit = "target", kind = "debuff", mine = false },
+      { name = "Lightning Bolt", kind = "instant" },
+      { kind = "health", unit = "target", op = "lt", pct = 20 } } })
+    MOCK.Rule({ spell = "Earth Shock", enabled = false, auras = { { name = "Flame Shock", unit = "target", kind = "debuff" } } })
+    local u = NS.Check.Untracked()
+    assert(#u == 1 and u[1].aura == "Stormstrike", "only Stormstrike: " .. tostring(u[1] and u[1].aura) .. " / " .. #u)
+    local p = NS.Check.Problems()
+    assert(NS.Check.Text(p):find("Not tracked:|r Stormstrike", 1, true), NS.Check.Text(p))
+    MOCK.cdm[17364] = false
+    assert(NS.Check.Problems() == nil, "all tracked: nothing")
+    assert(NS.Check.Run() == nil, "no window when all is set")
+    """
+
+@test("check (2.3.0): 'Don't show this again' gives a chat line; /pt check opens the window any time")
+def _():
+    """
+    MOCK.cdmOn = false
+    NS.db.cdmCheck.chat = true
+    PRINTS = {}
+    assert(NS.Check.Run() == "chat")
+    assert(table.concat(PRINTS, " "):find("Cooldown Manager is off", 1, true), table.concat(PRINTS, " "))
+    MOCK.cdmOn = true
+    for i = #NS.db.rules, 1, -1 do NS.db.rules[i] = nil end   -- (no rules: nothing to track)
+    SlashCmdList.PROCTHIS("check")
+    assert(_G.ProcThisCheck._shown, "opened")
+    assert(NS.Check.Text(NS.Check.Problems()):find("All set", 1, true))
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

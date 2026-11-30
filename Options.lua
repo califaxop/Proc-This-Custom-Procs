@@ -749,6 +749,9 @@ local function PageSettings(_, R)
   UI.Note(eui, ns.HasEllesmere() and "In use: glows on its bars, and its glow styles in each rule's Look." or "Not installed."):SetPoint("LEFT", R.ctrl, 0)
   R:Note("Each rule's glow (colour, start, pulse, size, intensity) is set in its Look section, in the rule's own window (Rules, Edit rule).")
   -- rules are per character: copy another character's into this one
+  R:Section("Cooldown Manager")
+  R:Check("Check it at login", { function() return not ns.db.cdmCheck.chat end, function(v) ns.db.cdmCheck.chat = not v end }, Changed,
+    "At login, when the Cooldown Manager is off or doesn't track a buff or debuff your rules watch, a window says what to do (nothing when all is set). Off: a chat line instead. /pt check shows it any time.")
   R:Section("Rules on other characters")
   local here = R:Note("")
   local others, pick = {}, nil
@@ -815,7 +818,7 @@ local function PageHelp(p, R)
     "/pt auras: the buffs and debuffs on you and your target with their spell IDs (out of combat).  " ..
     "/pt spell <spell>: its cast time, how long it lasts, charges.  /pt buttons: what each macro button reads as now.  " ..
     "/pt power: what's readable of your power.  /pt perf: how long glow updates take.  /pt api: which game functions this client has.  " ..
-    "/pt debug: print each rule's status changes.  /pt report: bugs & feedback.")
+    "/pt debug: print each rule's status changes.  /pt check: is the Cooldown Manager set up for your rules.  /pt report: bugs & feedback.")
 end
 
 local function BuildWindow()
@@ -969,6 +972,8 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     end
     local ok, e = pcall(ns.Glow.Init)
     if not ok then ns.Print("start-up error: " .. tostring(e)) end
+    -- the Cooldown Manager check (2.3.0): once it has filled in, out of combat
+    ns.Check.Start()
     -- say once when another UI is found and its mode turned on
     ns.db.seenUI = ns.db.seenUI or {}
     if ns.HasEllesmere() and not ns.db.seenUI.eui then
@@ -1041,6 +1046,10 @@ SlashCmdList.PROCTHIS = function(msg)
   if (msg or ""):lower():match("^debug") then
     ns.Glow.debug = not ns.Glow.debug
     ns.Print("debug " .. (ns.Glow.debug and "on: each rule's status change is printed here (/pt debug again to stop)." or "off."))
+    return
+  end
+  if (msg or ""):lower():match("^check") then
+    ns.Check.Open()
     return
   end
   if (msg or ""):lower():match("^report") then
