@@ -342,6 +342,14 @@ Results (2.0.0 release candidate):
   for its rank wins over one for any rank. Castable uses the rank's spell ID as on your bars.
 - Shared rules carry `label` and `rank`.
 
+## Apply and Cancel (2.4.1)
+
+The rule window edits a copy (`draft` in Options.lua): "+ Add rule" and the templates open a new
+rule that isn't in your list; Edit rule opens a copy of the selected one. Apply puts the draft in
+place of the rule with its id (or adds it at the end); Cancel, Esc or the window closing drops it.
+Meanwhile your bars follow the draft (`Glow.preview`, `Glow.Rules()`), so the live status and Test
+glow work as before. `ns.DependsOn` also matches by id, so a rule's copy can't use the rule itself.
+
 ## The Cooldown Manager check (2.3.0)
 
 `Check.lua`: 10 s after login (out of combat; retried while in combat), when the Cooldown Manager

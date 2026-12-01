@@ -24,14 +24,19 @@ local function obj(name)
 end
 MOCK.obj = obj
 MOCK.methods = {
-  Show = function(s) s._shown = true end, Hide = function(s) s._shown = false end,
+  -- (as in the game: hiding a shown frame runs its OnHide)
+  Show = function(s) s._shown = true end,
+  Hide = function(s) local was = s._shown; s._shown = false; if was and s._scripts.OnHide then s._scripts.OnHide(s) end end,
   SetShown = function(s, v) s._shown = v and true or false end,
   IsShown = function(s) return s._shown end, IsVisible = function(s) return s._shown end,
   SetAlpha = function(s, a) s._alpha = a end, GetAlpha = function(s) return s._alpha end,
   SetAlphaFromBoolean = function(s, v, a, b)
     if issecretvalue(v) then s._alpha = { gate = v.v, ifTrue = a, ifFalse = b } else s._alpha = v and a or b end
   end,
-  SetScript = function(s, n, f) s._scripts[n] = f end, HookScript = function(s, n, f) s._scripts[n] = f end,
+  SetScript = function(s, n, f) s._scripts[n] = f end, HookScript = function(s, n, f)
+    local prev = s._scripts[n]
+    s._scripts[n] = prev and function(...) prev(...); f(...) end or f   -- (as in the game: after what's there)
+  end,
   GetScript = function(s, n) return s._scripts[n] end,
   RegisterEvent = function(s, e) MOCK.events[e] = MOCK.events[e] or {}; table.insert(MOCK.events[e], s) end,
   RegisterUnitEvent = function(s, e) MOCK.events[e] = MOCK.events[e] or {}; table.insert(MOCK.events[e], s) end,

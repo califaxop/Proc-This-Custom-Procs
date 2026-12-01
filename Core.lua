@@ -145,7 +145,7 @@ function ns.RuleById(id)
 end
 -- does rule x need rule r, through its Rule rows (at any depth)? (then r can't use x: a loop)
 function ns.DependsOn(x, r, seen)
-  if x == r then return true end
+  if x == r or (x.id ~= nil and x.id == r.id) then return true end   -- (r may be its copy, open in the rule window)
   seen = seen or {}
   if seen[x] then return false end
   seen[x] = true

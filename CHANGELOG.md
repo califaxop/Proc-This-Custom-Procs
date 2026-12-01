@@ -2,6 +2,10 @@
 
 ## 2.4.1
 
+- New: the rule window has Apply and Cancel. "+ Add rule" (or a template) no longer adds an empty
+  rule straight away: it's added when you apply it, and Cancel (or closing the window) leaves your
+  list as it was. Changes to a rule are saved on Apply too. While the window is open your bars glow
+  as the rule you're editing would.
 - Fixed: "From a template" names ran over the edges of their button. They're shorter now (Buff
   missing, Debuff missing, Target below 20%, You below 40%, Instant cast, Proc flagged), and the
   button's tooltip says what each one does.

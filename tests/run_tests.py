@@ -971,5 +971,38 @@ def _():
     NS.OpenRuleEditor()
     """
 
+@test("apply (2.4.1): + Add rule opens a draft; Cancel adds nothing, Apply adds it; editing a rule changes it only on Apply")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    wipe(NS.db.rules)
+    MOCK.Rule({ spell = "Lightning Bolt" })
+    NS.OpenOptions()
+    local ed = function() return _G.ProcThisRuleEditor end
+    -- a new rule, nothing typed, closed: nothing added
+    local r = NS.NewRule()
+    NS.OpenRuleEditor(r)
+    assert(ed()._shown and #NS.db.rules == 1, "not added while it's a draft")
+    assert(#NS.Glow.Rules() == 2 and NS.Glow.Rules()[2] == r, "your bars follow the draft meanwhile")
+    ed():Hide()
+    assert(#NS.db.rules == 1 and NS.Glow.preview == nil, "Cancel: nothing added")
+    -- a new rule, applied
+    local r2 = NS.NewRule(); r2.spell = "Earth Shock"
+    NS.OpenRuleEditor(r2)
+    ed().apply._scripts.OnClick(ed().apply, "LeftButton")
+    assert(#NS.db.rules == 2 and NS.db.rules[2].spell == "Earth Shock" and not ed()._shown, "Apply: added")
+    -- an existing rule: edited on a copy
+    NS.OpenRuleEditor()
+    assert(#NS.Glow.Rules() == 2, "the draft takes its rule's place, not one more")
+    NS.Glow.preview.spell = "Flame Shock"
+    assert(NS.db.rules[2].spell == "Earth Shock", "unchanged until applied")
+    ed():Hide()
+    assert(NS.db.rules[2].spell == "Earth Shock", "Cancel: unchanged")
+    NS.OpenRuleEditor()
+    NS.Glow.preview.spell = "Flame Shock"
+    ed().apply._scripts.OnClick(ed().apply, "LeftButton")
+    assert(NS.db.rules[2].spell == "Flame Shock" and #NS.db.rules == 2, "Apply: changed in place")
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

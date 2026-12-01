@@ -680,13 +680,27 @@ local plain, terms, onBars, shown, lastUpdate, idle = {}, {}, {}, {}, 0, false
 local perf = { n = 0, ms = 0, max = 0, rules = 0, skipped = 0, buttons = 0, glowing = 0, since = 0 }
 local clock = function() return debugprofilestop and debugprofilestop() or GetTime() * 1000 end
 
+-- The rules your bars follow: yours, with the one open in the rule window (a draft: G.preview) in
+-- its place, or after them when it's new, until it's applied or cancelled (2.4.1)
+function G.Rules()
+  local p = G.preview
+  if not p then return ns.db.rules end
+  local out, placed = {}, false
+  for _, r in ipairs(ns.db.rules) do
+    if r.id == p.id then out[#out + 1] = p; placed = true else out[#out + 1] = r end
+  end
+  if not placed then out[#out + 1] = p end
+  return out
+end
+
 function G.Update()
   local t0 = clock()
   lastUpdate = GetTime()
   G.NewPass()
   local list = Buttons()
+  local rules = G.Rules()
   -- no rules: hide whatever still glows once, then there's nothing to do
-  if #ns.db.rules == 0 then
+  if #rules == 0 then
     if not idle then for _, b in ipairs(list) do Hide(b) end; idle = true end
     return
   end
@@ -708,7 +722,7 @@ function G.Update()
   end
   local testing = GetTime() < testUntil
   local nRules, nSkipped = 0, 0
-  for _, rule in ipairs(ns.db.rules) do
+  for _, rule in ipairs(rules) do
     local spell = ns.RuleSpellName(rule)
     local name = spell and (spell .. "|" .. (rule.rank or "*"))
     if spell and not onBars[spell] then nSkipped = nSkipped + 1

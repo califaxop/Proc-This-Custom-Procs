@@ -7,7 +7,10 @@ local function Changed() ns.Glow.Soon() end
 
 local selected = 1
 local win, ui
-local function Rule() return ns.db.rules[selected] end
+-- (2.4.1) the rule window edits a copy, the draft: Apply saves it (a new one is added then), Cancel
+-- or closing the window drops it. Until then your bars follow the draft (Glow.preview).
+local draft
+local function Rule() return draft or ns.db.rules[selected] end
 local function Field(tbl, key) return { function() local t = tbl(); return t and t[key] end, function(v) local t = tbl(); if t then t[key] = v end end } end
 
 local LIST_W = 420 -- the rules list
@@ -610,12 +613,8 @@ local function BuildList(p, top)
 
   -- the buttons, in a column right of the list
   local X = LIST_W + 24
-  local function Added(r)
-    if ns.char then ns.char.fresh = nil end -- (you're making this character's rules yourself)
-    table.insert(ns.db.rules, r)
-    selected = #ns.db.rules; ui.Refresh(); Changed()
-    ns.OpenRuleEditor()
-  end
+  -- a new rule: open in the rule window, added to your list only when you apply it
+  local function Added(r) ns.OpenRuleEditor(r) end
   l.add = UI.Button(p, "+ Add rule", 170, function() Added(ns.NewRule()) end)
   l.add:SetPoint("TOPLEFT", X, top)
   l.edit = UI.Button(p, "Edit rule", 170, function() ns.OpenRuleEditor() end)
@@ -730,14 +729,17 @@ end
 local list, editor, editWin
 local function PageRules(p, R)
   R:Section("Your rules")
-  R:Note("Each rule glows a spell or item on your action bars while its conditions hold. Click a rule to select it; Edit rule (or a double-click) opens it in its own window. The dot: green glowing, yellow the game decides, orange can't tell, red an error.")
+  R:Note("Each rule glows a spell or item on your action bars while its conditions hold. Click a rule to select it; Edit rule (or a double-click) opens it in its own window, where Apply saves your changes (a new rule is added only then) and Cancel drops them. The dot: green glowing, yellow the game decides, orange can't tell, red an error.")
   list = BuildList(p, R:Space(390))
   ui = { Refresh = function()
       list.Refresh()
       if editor and editWin:IsShown() then
         if not Rule() then editWin:Hide(); return end -- (its rule was removed)
         editor.Refresh(); editor.UpdateStatus()
-        local r = Rule(); editWin:SetTitle(r and ("Edit Rule: " .. ns.RuleLabel(r)) or "Edit Rule")
+        local r = Rule()
+        local isNew = true
+        for _, x in ipairs(ns.db.rules) do if r and x.id == r.id then isNew = false end end
+        editWin:SetTitle(r and ((isNew and "New Rule: " or "Edit Rule: ") .. ns.RuleLabel(r)) or "Edit Rule")
       end
     end,
     Status = function() list.RefreshStatus(); if editor and editWin:IsShown() then editor.UpdateStatus() end end }
@@ -752,15 +754,46 @@ local function BuildEditWindow()
   content:SetSize(EW, 1)
   scroll:SetScrollChild(content)
   editor = BuildEditor(content)
-  local close = UI.Button(editWin, CLOSE or "Close", 96, function() editWin:Hide() end)
-  close:SetPoint("BOTTOMRIGHT", -16, 14)
+  -- Apply: the draft becomes the rule (a new one is added at the end of your list); Cancel (or the
+  -- window closing) drops it
+  local apply = UI.Button(editWin, "Apply", 96, function()
+    if not draft then return end
+    local at
+    for i, r in ipairs(ns.db.rules) do if r.id == draft.id then at = i end end
+    if at then ns.db.rules[at] = draft
+    else
+      if ns.char then ns.char.fresh = nil end -- (you're making this character's rules yourself)
+      table.insert(ns.db.rules, draft); at = #ns.db.rules
+    end
+    selected, draft = at, nil
+    editWin:Hide()
+  end)
+  apply.tip = "Save this rule (a new one is added to your list) and close."
+  apply:SetPoint("BOTTOMRIGHT", -16, 14)
+  local cancel = UI.Button(editWin, CANCEL or "Cancel", 96, function() editWin:Hide() end)
+  cancel.tip = "Close without saving: a new rule isn't added, changes to this one are dropped."
+  cancel:SetPoint("RIGHT", apply, "LEFT", -8, 0)
+  editWin.apply = apply
+  editWin:HookScript("OnHide", function()
+    draft = nil; ns.Glow.preview = nil
+    if ui then ui.Refresh() end
+    Changed()
+  end)
   local t = 0
   editWin:SetScript("OnUpdate", function(_, dt) t = t + dt; if t > 0.5 then t = 0; editor.UpdateStatus() end end)
   editWin:Hide()
 end
-function ns.OpenRuleEditor()
-  if not ns.db.rules[selected] then return end
+-- the rule window for the selected rule (a copy of it), or for a new rule (not in your list yet)
+function ns.OpenRuleEditor(newRule)
   if not editWin then BuildEditWindow() end
+  if newRule then draft = newRule
+  else
+    local r = ns.db.rules[selected]
+    if not r then return end
+    draft = ns.Copy(r)
+  end
+  ns.Glow.preview = draft
+  Changed()
   if win then ns.Suite.Place(editWin, win) end
   editWin:Show(); editWin:Raise()
   ui.Refresh()
