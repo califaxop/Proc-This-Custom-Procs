@@ -337,15 +337,19 @@ end
 -- each with a new id; "Rule X" rows point at the copies. keep(r): which to take (nil: all).
 -- Returns how many were added.
 -- Starting points for a new rule (1.20.0): a pattern, the spell left for you to fill in (a blank
--- condition name means the rule's own spell). { key, label, fields }
+-- condition name means the rule's own spell). { key, label (short: it fits its button, 2.4.1), fields,
+-- what it does }
 ns.TEMPLATES = {
-  { "buffMissing", "Your buff is missing", { auras = { { kind = "buff", unit = "player", mode = "missing" } } } },
-  { "debuffMissing", "Your debuff missing on target", { combat = true,
-    auras = { { kind = "debuff", unit = "target", mode = "missing", mine = true } } } },
-  { "execute", "Target below 20% health", { auras = { { kind = "health", unit = "target", op = "lt", pct = 20 } } } },
-  { "lowHealth", "You below 40% health", { auras = { { kind = "health", unit = "player", op = "lt", pct = 40 } } } },
-  { "instant", "Instant cast right now", { auras = { { kind = "instant", mode = "present" } } } },
-  { "proc", "The game flags it as a proc", { proc = true } },
+  { "buffMissing", "Buff missing", { auras = { { kind = "buff", unit = "player", mode = "missing" } } },
+    "your buff is missing" },
+  { "debuffMissing", "Debuff missing", { combat = true,
+    auras = { { kind = "debuff", unit = "target", mode = "missing", mine = true } } }, "your debuff is missing on your target, in combat" },
+  { "execute", "Target below 20%", { auras = { { kind = "health", unit = "target", op = "lt", pct = 20 } } },
+    "your target's health is below 20%" },
+  { "lowHealth", "You below 40%", { auras = { { kind = "health", unit = "player", op = "lt", pct = 40 } } },
+    "your health is below 40%" },
+  { "instant", "Instant cast", { auras = { { kind = "instant", mode = "present" } } }, "the spell is instant cast right now" },
+  { "proc", "Proc flagged", { proc = true }, "the game flags the spell as a proc" },
 }
 -- a new rule from a template (with a new id), or a blank one
 function ns.NewRule(templateKey)

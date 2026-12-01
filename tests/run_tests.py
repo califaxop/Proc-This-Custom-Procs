@@ -952,6 +952,15 @@ def _():
     assert(rules and rules[1] and rules[1].rank == 2 and rules[1].label == "Low shock", tostring(text))
     """
 
+@test("templates (2.4.1): each label is short enough for its button, and says what it does in the tooltip")
+def _():
+    """
+    for _, t in ipairs(NS.TEMPLATES) do
+      assert(#t[2] <= 16, t[2] .. ": too long for its button")
+      assert(type(t[4]) == "string" and t[4] ~= "", t[1] .. ": what it does")
+    end
+    """
+
 @test("editor (2.4.0): Rule name and Rank (Any, then each rank you have); a new spell resets the rank")
 def _():
     """

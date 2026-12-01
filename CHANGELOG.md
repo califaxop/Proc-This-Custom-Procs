@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.1
+
+- Fixed: "From a template" names ran over the edges of their button. They're shorter now (Buff
+  missing, Debuff missing, Target below 20%, You below 40%, Instant cast, Proc flagged), and the
+  button's tooltip says what each one does.
+
 ## 2.4.0
 
 - New: each rule has a name of your own (Rule name, in the rule's window), shown in your rules list

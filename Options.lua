@@ -647,9 +647,13 @@ local function BuildList(p, top)
   for _, t in ipairs(ns.TEMPLATES) do tplOpts[#tplOpts + 1] = { t[1], t[2] } end
   local tl = UI.Font(p, "GameFontNormal", "From a template")
   tl:SetPoint("TOPLEFT", l.remove, "BOTTOMLEFT", 0, -20)
-  l.tpl = UI.Toggle(p, 130, tplOpts, { function() return tpl end, function(v) tpl = v end }, nil,
-    "Start a rule from a pattern: click to step through them (right-click to go back), then + to add it and type the spell.")
+  local tplTip = { "Start a rule from a pattern: click to step through them (right-click to go back), then + to add it and type the spell." }
+  for _, t in ipairs(ns.TEMPLATES) do tplTip[#tplTip + 1] = format("%s: glows while %s.", t[2], t[4]) end
+  l.tpl = UI.Toggle(p, 130, tplOpts, { function() return tpl end, function(v) tpl = v end }, nil, table.concat(tplTip, "\n"))
   l.tpl:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, -6)
+  -- (its text stays inside the button: cut short with "..." rather than running over its edges)
+  local fs = l.tpl.GetFontString and l.tpl:GetFontString()
+  if fs and fs.SetWidth then fs:SetWidth(120); if fs.SetWordWrap then fs:SetWordWrap(false) end end
   l.tplAdd = UI.Button(p, "+", 36, function() Added(ns.NewRule(tpl)) end)
   l.tplAdd.tip = "Add a rule from this template."
   l.tplAdd:SetPoint("LEFT", l.tpl, "RIGHT", 4, 0)
