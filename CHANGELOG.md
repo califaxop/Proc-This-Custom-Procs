@@ -2,6 +2,8 @@
 
 ## 2.4.1
 
+- New: a Changelogs tab in the settings window (the note icon at the end of the icon row): the
+  latest changes to each of the author's addons you have installed.
 - New: the rule window has Apply and Cancel. "+ Add rule" (or a template) no longer adds an empty
   rule straight away: it's added when you apply it, and Cancel (or closing the window) leaves your
   list as it was. Changes to a rule are saved on Apply too. While the window is open your bars glow
