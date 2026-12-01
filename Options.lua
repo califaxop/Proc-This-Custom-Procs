@@ -133,13 +133,25 @@ local function BuildEditor(p)
   e.enabled:SetPoint("TOPRIGHT", p, "TOPLEFT", EW - 70, 0)
 
 
-  -- spell
+  -- its name (2.4.0): yours, or blank for its spell and rank
+  e.secName = UI.Font(p, "GameFontHighlightLarge", "Rule name")
+  e.label = UI.Edit(p, 230, { function() local r = Rule(); return r and r.label or "" end,
+    function(v) local r = Rule(); if r then v = strtrim(v or ""); r.label = v ~= "" and v or nil; ui.Refresh() end end },
+    "Blank: the spell and rank")
+  e.labelNote = UI.Note(p, "Shown in your rules list and in Rule conditions.")
+
+  -- spell, and its rank (2.4.0)
   e.secSpell = UI.Font(p, "GameFontHighlightLarge", "Spell or item to glow")
   e.spell = UI.Edit(p, 230, { function() local r = Rule(); return r and r.spell end,
-    function(v) local r = Rule(); if r then r.spell = v; ui.Refresh(); Changed() end end },
+    function(v) local r = Rule(); if r then r.spell = v; r.rank = nil; ui.Refresh(); Changed() end end },
     "Name or ID", "items")
-  e.spellNote = UI.Note(p, "Every rank glows. Type it, or drag it from your spellbook or bags (trinkets, potions...).")
-  e.spellNote:SetWidth(EW - 244)
+  -- the ranks you have of it (the list changes with the spell: refilled at each refresh)
+  e.rankOpts = { { "any", "Any rank" } }
+  e.rank = UI.Selector(p, 170, e.rankOpts, { function() local r = Rule(); return r and r.rank or "any" end,
+    function(v) local r = Rule(); if r then r.rank = (v ~= "any") and v or nil; ui.Refresh(); Changed() end end }, nil,
+    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Click to switch; right-click to go back.")
+  e.spellNote = UI.Note(p, "Type it, or drag it from your spellbook or bags (trinkets, potions...). A rank glows only the buttons with that rank.")
+  e.spellNote:SetWidth(EW)
 
   -- aura conditions, in groups
   e.secAuras = UI.Font(p, "GameFontHighlightLarge", "Conditions")
@@ -407,10 +419,15 @@ local function BuildEditor(p)
     local r = Rule()
     local y = -44
     local function place(w, x, dy) w:ClearAllPoints(); w:SetPoint("TOPLEFT", p, "TOPLEFT", x, y); y = y - dy end
+    place(e.secName, 0, 30)
+    e.label:ClearAllPoints(); e.label:SetPoint("TOPLEFT", p, "TOPLEFT", EDIT, y)
+    e.labelNote:ClearAllPoints(); e.labelNote:SetPoint("LEFT", e.label, "RIGHT", 12, 0)
+    y = y - 36
     place(e.secSpell, 0, 30)
     e.spell:ClearAllPoints(); e.spell:SetPoint("TOPLEFT", p, "TOPLEFT", EDIT, y)
-    e.spellNote:ClearAllPoints(); e.spellNote:SetPoint("LEFT", e.spell, "RIGHT", 12, 0)
-    y = y - 36
+    e.rank:ClearAllPoints(); e.rank:SetPoint("LEFT", e.spell, "RIGHT", 12, 0)
+    y = y - 30
+    place(e.spellNote, 0, (e.spellNote:GetStringHeight() or 14) + 14)
     place(e.secAuras, 0, 30)
     place(e.cdmNote, 0, (e.cdmNote:GetStringHeight() or 24) + 10)
     local n = r and #r.auras or 0
@@ -485,7 +502,7 @@ local function BuildEditor(p)
   e.Refresh = function()
     local r = Rule()
     local shown = r ~= nil
-    for _, w in ipairs({ e.icon, e.enabled, e.secSpell, e.spell, e.spellNote, e.secAuras, e.cdmNote, e.newGroupBox, e.newGroup,
+    for _, w in ipairs({ e.icon, e.enabled, e.secName, e.label, e.labelNote, e.secSpell, e.spell, e.rank, e.spellNote, e.secAuras, e.cdmNote, e.newGroupBox, e.newGroup,
       e.secOther, e.secLook, e.secStatus, e.status }) do w:SetShown(shown) end
     for _, w in ipairs(e.lookParts) do w:SetShown(shown) end
     for _, cb in ipairs(e.checks) do cb:SetShown(shown) end
@@ -499,7 +516,13 @@ local function BuildEditor(p)
     local name = ns.RuleSpellName(r)
     e.title:SetText(name and ns.RuleLabel(r) or "New rule") -- (with its #place when several rules glow one spell)
     e.icon:SetTexture(name and ns.SpellIcon(name) or "Interface\\Icons\\INV_Misc_QuestionMark")
-    e.enabled.Refresh(); e.RefreshLook(); e.spell.Refresh(); e.newGroupBox.Refresh()
+    -- the rank list: Any rank, then each rank up to your highest (none for an item or a spell without ranks)
+    for i = #e.rankOpts, 2, -1 do e.rankOpts[i] = nil end
+    local top = name and not ns.RuleItem(r) and ns.MaxRank(name)
+    for k = 1, top or 0 do e.rankOpts[#e.rankOpts + 1] = { k, format("Rank %d", k) } end
+    if r.rank and r.rank > (top or 0) then e.rankOpts[#e.rankOpts + 1] = { r.rank, format("Rank %d", r.rank) } end
+    e.rank.SetActive(#e.rankOpts > 1)
+    e.enabled.Refresh(); e.RefreshLook(); e.spell.Refresh(); e.label.Refresh(); e.rank.Refresh(); e.newGroupBox.Refresh()
     for _, cb in ipairs(e.checks) do cb.Refresh() end
     e.Layout()
   end
@@ -517,7 +540,7 @@ local function BuildEditor(p)
     lines[#lines + 1] = ResultLine(ns.Glow.Evaluate(r))
     local nb = ns.Glow.CountButtons(r)
     lines[#lines + 1] = nb > 0 and format("On your action bars: %d button%s", nb, nb == 1 and "" or "s")
-      or "|cffff6060Not on any shown action bar.|r"
+      or (r.rank and format("|cffff6060Rank %d isn't on any shown action bar.|r", r.rank) or "|cffff6060Not on any shown action bar.|r")
     for _, a in ipairs(r.auras) do
       local an = ns.AuraName(r, a)
       if a.kind == "rule" then
@@ -792,6 +815,9 @@ local function PageHelp(p, R)
     "each one says who has it (you or your target), whether it's a buff or a debuff, and whether it must be active or missing.")
   para("Example: Lightning Bolt glows while Stormstrike is on your target, Maelstrom Weapon is on you, " ..
     "and Flame Shock is on your target.", true)
+  para("Name and rank: give a rule a name of your own (shown in your rules list and in Rule conditions), and pick which rank of its spell glows. " ..
+    "Any rank glows every button with that spell; Rank 2 only the buttons with Rank 2 on them, so two rules can glow two ranks of one spell under different conditions " ..
+    "(Earth Shock Rank 9 normally, Rank 2 when you're low on mana). Castable checks that rank's own mana cost.", true)
   para("Items work too: put a trinket, potion or any usable item in the spell box (type its name or ID, or drag it from your bags) and it glows on your action bars, as itself or in a macro that /use-s it. For an item, \"Off cooldown\" is the item's own cooldown and \"Castable\" means you have it and can use it now.", true)
   R:Section("The Cooldown Manager is required in combat")
   para("In combat, the game hides buffs and debuffs from addons. Proc This! follows them through Blizzard's Cooldown Manager instead, " ..

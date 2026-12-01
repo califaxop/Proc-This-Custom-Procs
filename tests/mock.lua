@@ -61,16 +61,27 @@ UIParent = obj("UIParent"); GameTooltip = obj("GameTooltip")
 
 -- spells, items and the action bars -------------------------------------------------------
 MOCK.spells = { [945] = "Lightning Shield", [403] = "Lightning Bolt", [8050] = "Flame Shock",
-  [8042] = "Earth Shock", [17364] = "Stormstrike", [370] = "Purge" }
+  [8042] = "Earth Shock", [17364] = "Stormstrike", [370] = "Purge", [8045] = "Earth Shock" }
+-- ranks (2.4.0): the game's subtext "Rank N"; slot 6 holds a lower Earth Shock than slot 4
+MOCK.ranks = { [8042] = 6, [8045] = 2, [403] = 9 }
 MOCK.slots = { [1] = { "spell", 945 }, [2] = { "spell", 403 }, [3] = { "spell", 8050 }, [4] = { "spell", 8042 },
-  [5] = { "spell", 17364 } }
-for i = 1, 5 do local b = obj("ActionButton" .. i); b.action = i end
+  [5] = { "spell", 17364 }, [6] = { "spell", 8045 } }
+for i = 1, 6 do local b = obj("ActionButton" .. i); b.action = i end
 GetActionInfo = function(a) local s = MOCK.slots[a]; if s then return s[1], s[2], s[3] end end
 local function NameOf(x) return type(x) == "number" and MOCK.spells[x] or x end
 C_Spell = {
   GetSpellName = function(id) return MOCK.spells[id] end,
   GetSpellTexture = function() return 1 end,
-  GetSpellInfo = function(n) n = NameOf(n); for id, nm in pairs(MOCK.spells) do if nm == n then return { spellID = id, castTime = 1500 } end end end,
+  -- (by name: your highest rank, as the game answers)
+  GetSpellInfo = function(n)
+    n = NameOf(n)
+    local best
+    for id, nm in pairs(MOCK.spells) do
+      if nm == n and (not best or (MOCK.ranks[id] or 0) > (MOCK.ranks[best] or 0)) then best = id end
+    end
+    if best then return { spellID = best, castTime = 1500 } end
+  end,
+  GetSpellSubtext = function(id) return MOCK.ranks[id] and ("Rank " .. MOCK.ranks[id]) or nil end,
   IsSpellUsable = function() if MOCK.usableError then error("boom") end return MOCK.usable end,
   GetSpellCooldown = function(n) if MOCK.noCooldownInfo then return nil end return MOCK.cooldown end,
 }

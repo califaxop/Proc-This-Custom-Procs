@@ -588,7 +588,7 @@ def _():
     assert(MOCK.Glow("BT4Button2") == "glow", "LibActionButton's button glows")
     assert(MOCK.Glow("ActionButton2") == "glow", "and Blizzard's")
     local report = G.ButtonReport()[1]
-    assert(report:find("Blizzard 5", 1, true) and report:find("LibActionButton 1", 1, true) and report:find("EllesmereUI not loaded", 1, true), report)
+    assert(report:find("Blizzard 6", 1, true) and report:find("LibActionButton 1", 1, true) and report:find("EllesmereUI not loaded", 1, true), report)
     LAB.buttonRegistry[LABBTN] = nil
     MOCK.now = MOCK.now + 6; G.Update()
     assert(MOCK.Glow("BT4Button2") == "", "dropped: glow off")
@@ -872,6 +872,94 @@ def _():
     SlashCmdList.PROCTHIS("check")
     assert(_G.ProcThisCheck._shown, "opened")
     assert(NS.Check.Text(NS.Check.Problems()):find("All set", 1, true))
+    """
+
+# ---------------------------------------------------------------------------------------------
+# Rule names and ranks (2.4.0)
+# ---------------------------------------------------------------------------------------------
+@test("ranks (2.4.0): a rule for one rank glows only that rank's buttons; Any rank glows every one")
+def _():
+    """
+    wipe(NS.db.rules)
+    assert(NS.SpellRank(8042) == 6 and NS.SpellRank(8045) == 2 and NS.SpellRank(17364) == nil)
+    assert(NS.MaxRank("Earth Shock") == 6, "your highest rank")
+    local low = MOCK.Rule({ spell = "Earth Shock", rank = 2 })
+    G.ForgetSlots(); G.Update()
+    local st, why = Eval(low)
+    assert(MOCK.Glow("ActionButton6") == "glow", "rank 2's button: " .. tostring(st) .. " " .. tostring(why))
+    assert(MOCK.Glow("ActionButton4") == "", "not rank 6's")
+    assert(G.CountButtons(low) == 1)
+    low.rank = nil
+    G.Update()
+    assert(MOCK.Glow("ActionButton6") == "glow" and MOCK.Glow("ActionButton4") == "glow", "any rank: both")
+    low.rank = 5
+    G.Update()
+    assert(MOCK.Glow("ActionButton6") == "" and MOCK.Glow("ActionButton4") == "", "rank 5 isn't on a bar: nothing")
+    assert(G.CountButtons(low) == 0)
+    """
+
+@test("ranks (2.4.0): two rules, two ranks of one spell, each with its own conditions")
+def _():
+    """
+    wipe(NS.db.rules)
+    MOCK.buffs["Clearcasting"] = { duration = 0, expirationTime = 0 }
+    MOCK.Rule({ spell = "Earth Shock", rank = 6, auras = { { name = "Clearcasting", unit = "player", kind = "buff", mode = "present" } } })
+    MOCK.Rule({ spell = "Earth Shock", rank = 2, auras = { { name = "Clearcasting", unit = "player", kind = "buff", mode = "missing" } } })
+    G.ForgetSlots(); G.Update()
+    assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton6") == "", "Clearcasting: rank 6")
+    MOCK.buffs["Clearcasting"] = nil
+    G.Update()
+    assert(MOCK.Glow("ActionButton6") == "glow" and MOCK.Glow("ActionButton4") == "", "no Clearcasting: rank 2")
+    """
+
+@test("ranks (2.4.0): Castable is checked for the rule's rank (its own mana cost), not your highest")
+def _():
+    """
+    wipe(NS.db.rules)
+    local asked
+    local was = C_Spell.IsSpellUsable
+    C_Spell.IsSpellUsable = function(s) asked = s; return s == 8045 end   -- (enough mana for rank 2 only)
+    local r = MOCK.Rule({ spell = "Earth Shock", rank = 2, usable = true })
+    G.ForgetSlots(); G.Update()
+    assert(asked == 8045, "rank 2's own spell: " .. tostring(asked))
+    assert(MOCK.Glow("ActionButton6") == "glow")
+    C_Spell.IsSpellUsable = was
+    """
+
+@test("names (2.4.0): a rule's own name; else its spell and rank, numbered only when that's ambiguous")
+def _():
+    """
+    wipe(NS.db.rules)
+    local a = MOCK.Rule({ spell = "Earth Shock", rank = 6 })
+    local b = MOCK.Rule({ spell = "Earth Shock", rank = 2 })
+    assert(NS.RuleLabel(a) == "Earth Shock (Rank 6)" and NS.RuleLabel(b) == "Earth Shock (Rank 2)", NS.RuleLabel(a))
+    local c = MOCK.Rule({ spell = "Earth Shock", rank = 2 })
+    assert(NS.RuleLabel(c) == "Earth Shock (Rank 2) #3", NS.RuleLabel(c))
+    c.label = "  Low shock for mana  "
+    assert(NS.RuleLabel(c) == "Low shock for mana")
+    assert(NS.RuleLabel(b) == "Earth Shock (Rank 2)", "no longer ambiguous")
+    local d = MOCK.Rule({ spell = "Lightning Bolt" })
+    assert(NS.RuleLabel(d) == "Lightning Bolt")
+    """
+
+@test("share (2.4.0): a rule's name and rank go with it, and come back")
+def _():
+    """
+    wipe(NS.db.rules)
+    MOCK.Rule({ spell = "Earth Shock", rank = 2, label = "Low shock" })
+    local text = NS.Share.Export({ NS.db.rules[1] })
+    local rules = NS.Share.Import(text)
+    assert(rules and rules[1] and rules[1].rank == 2 and rules[1].label == "Low shock", tostring(text))
+    """
+
+@test("editor (2.4.0): Rule name and Rank (Any, then each rank you have); a new spell resets the rank")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Earth Shock" })
+    NS.OpenOptions()
+    NS.OpenRuleEditor()
     """
 
 print(f"\n{count - len(failures)}/{count} passed")

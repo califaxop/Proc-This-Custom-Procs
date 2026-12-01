@@ -329,6 +329,19 @@ Results (2.0.0 release candidate):
   `Popup`).
 - Checked again: the link window opens on top. 2.0.0 approved for release.
 
+## Rule names and ranks (2.4.0)
+
+- `rule.label`: the name you give it (`ns.RuleLabel`; blank: spell and rank, numbered only when
+  several unnamed rules share both). `rule.rank`: nil = any rank, else one rank.
+- A spell's rank: `C_Spell.GetSpellSubtext` (documented by Forever's API docs) read as its digits
+  ("Rank 3" -> 3; the word is the client's language). Your highest: the game's answer for the name
+  (`C_Spell.GetSpellInfo`). Not yet verified in game: that Forever's subtext reads "Rank N" (if it
+  doesn't, the Rank list is only Any rank, and `/pt buttons` shows buttons without a rank).
+- Glow: each button's spell name and rank (macros too); results kept per spell and rank
+  ("Earth Shock|6") and per spell for any rank ("Earth Shock|*"); a button takes both. A plain yes
+  for its rank wins over one for any rank. Castable uses the rank's spell ID as on your bars.
+- Shared rules carry `label` and `rank`.
+
 ## The Cooldown Manager check (2.3.0)
 
 `Check.lua`: 10 s after login (out of combat; retried while in combat), when the Cooldown Manager

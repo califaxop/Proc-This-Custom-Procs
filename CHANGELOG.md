@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.0
+
+- New: each rule has a name of your own (Rule name, in the rule's window), shown in your rules list
+  and in Rule conditions. Blank: its spell and rank, as before.
+- New: Rank. Pick which rank of the spell glows: Any rank (every button with that spell, as before)
+  or one rank (only the buttons with that rank on them). Two rules can glow two ranks of one spell
+  under different conditions. Castable checks that rank's own mana cost. The rule's status says when
+  its rank isn't on your bars, and /pt buttons shows each button's rank.
+- Rules without a name are no longer numbered "Earth Shock (#6)" unless two of them glow the same
+  spell and rank.
+
 ## 2.3.0
 
 - New: the Cooldown Manager check at login. When the Cooldown Manager is off, or doesn't track a buff or debuff one of your rules watches, a window (in the settings' design) says what to turn on or add, naming them; nothing when all is set. "Don't show this again" makes it a chat line (Settings > Cooldown Manager turns the window back on). `/pt check` shows it any time.

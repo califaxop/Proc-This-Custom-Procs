@@ -22,6 +22,7 @@ local FORMS = {
   -- spells and items
   { "SpellInfo", "C_Spell.GetSpellInfo" },
   { "SpellDescription", "C_Spell.GetSpellDescription", "GetSpellDescription" },
+  { "SpellSubtext", "C_Spell.GetSpellSubtext", "GetSpellSubtext" },   -- ("Rank 3": 2.4.0, a rule's rank)
   { "SpellCooldown", "C_Spell.GetSpellCooldown" },
   { "SpellUsable", "C_Spell.IsSpellUsable", "IsUsableSpell" },
   { "ItemUsable", "C_Item.IsUsableItem", "IsUsableItem" },

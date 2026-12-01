@@ -6,7 +6,8 @@ ns.isSecret = issecretvalue or function() return false end
 ns.canAccess = canaccessvalue or function(v) return not ns.isSecret(v) end
 function ns.Readable(v) return v ~= nil and not ns.isSecret(v) end
 function ns.Print(...) print("|cffffd200Proc This!:|r", ...) end
--- A rule: glow `spell` (every rank, matched by name) while ALL of its checked conditions hold.
+-- A rule: glow `spell` (every rank, matched by name; or one rank: `rank`, 2.4.0) while ALL of its
+-- checked conditions hold. `label`: the name you gave it (2.4.0; blank: its spell, and rank).
 --   auras       list of aura conditions, all must hold:
 --               { name = "" (name or ID; blank = the rule's spell), unit = "player" | "target",
 --                 kind = "buff" | "debuff" | "instant" (the named spell is instant cast right now;
@@ -154,15 +155,20 @@ function ns.DependsOn(x, r, seen)
   end
   return false
 end
--- a rule as people see it: its spell, plus its place in the list when several rules glow one spell
+-- a rule as people see it: the name you gave it (2.4.0); else its spell and rank, plus its place in
+-- the list when several unnamed rules glow the same spell and rank
+local function named(r) return type(r.label) == "string" and strtrim(r.label) ~= "" end
 function ns.RuleLabel(r)
-  local name = ns.RuleSpellName(r) or "(no spell)"
+  if named(r) then return strtrim(r.label) end
+  local spell = ns.RuleSpellName(r)
+  local name = spell or "(no spell)"
+  if r.rank then name = format("%s (Rank %d)", name, r.rank) end
   local n, idx = 0, nil
   for i, x in ipairs(ns.db.rules) do
-    if (ns.RuleSpellName(x) or "") == (ns.RuleSpellName(r) or "") then n = n + 1 end
+    if not named(x) and (ns.RuleSpellName(x) or "") == (spell or "") and x.rank == r.rank then n = n + 1 end
     if x == r then idx = i end
   end
-  return n > 1 and format("%s (#%d)", name, idx or 0) or name
+  return n > 1 and format("%s #%d", name, idx or 0) or name
 end
 
 -- rules saved by an older version: brought up to date
@@ -495,6 +501,22 @@ function ns.RuleSpellName(rule)
   local id = tonumber(s)
   if id then return ns.SpellName(id) or ns.ItemName(id) end
   return s
+end
+
+-- A spell's rank, from the game's subtext ("Rank 3" -> 3; 2.4.0); nil when it has none or it can't
+-- be read. The digits only: the word is the client's language.
+function ns.SpellRank(id)
+  if not id or ns.isSecret(id) then return nil end
+  local ok, sub = ns.API.Call("SpellSubtext", id)
+  if not ok or not ns.Readable(sub) or type(sub) ~= "string" then return nil end
+  return tonumber(sub:match("(%d+)"))
+end
+-- the highest rank you have of a spell (the game answers a name with that rank); nil: no ranks
+function ns.MaxRank(name)
+  if not name or name == "" then return nil end
+  local ok, info = ns.API.Call("SpellInfo", name)
+  local id = ok and type(info) == "table" and ns.Readable(info.spellID) and info.spellID
+  return id and ns.SpellRank(id) or nil
 end
 
 -- the rule's item ID if it glows an item, not a spell (nil: a spell)

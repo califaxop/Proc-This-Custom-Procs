@@ -12,39 +12,48 @@ local BT = ns.Buttons
 -- the buttons (Buttons.lua); a button that dropped out of the list loses its glow
 local Buttons
 
--- The spell (or item) name on a button: spells, items, and macros that cast a spell or use an item.
+-- each rank's spell ID on your bars ("Earth Shock|2" -> its ID), from the last update (2.4.0)
+local rankIDs = {}
+
+-- The spell (or item) name on a button: spells, items, and macros that cast a spell or use an item;
+-- and the spell's rank (2.4.0; nil: an item, no ranks, or not readable).
 local slotCache = {}
 local function ButtonSpell(b)
   local action = BT.Action(b)
   if not action then return nil end
   local cached = slotCache[action]
-  if cached ~= nil then return cached or nil end
+  if cached ~= nil then if cached then return cached[1], cached[2], cached[3] end return nil end
   local ok, kind, id, subType = API.Call("ActionInfo", action)
   if not ok or isSecret(kind) or isSecret(id) then return nil end
-  local name
+  local name, rank, sid
   if kind == "spell" then
-    name = ns.SpellName(id)
+    name, rank, sid = ns.SpellName(id), ns.SpellRank(id), id
   elseif kind == "item" then
     name = ns.ItemName(id)
     if not name then return nil end -- (not loaded yet: ask again next time)
   elseif kind == "macro" then
     -- newer clients hand back the spell the macro casts (subType "spell"); older ones the
     -- macro's index, to ask which spell it casts
-    if subType == "spell" then name = ns.SpellName(id) end
+    if subType == "spell" then name, rank, sid = ns.SpellName(id), ns.SpellRank(id), id end
     if not name then
-      local okS, sid = API.Call("MacroSpell", id)
-      if okS and not isSecret(sid) then name = ns.SpellName(sid) end
+      local okS, mid = API.Call("MacroSpell", id)
+      if okS and not isSecret(mid) then name, rank, sid = ns.SpellName(mid), ns.SpellRank(mid), mid end
     end
     if not name and subType == "item" then name = ns.ItemName(id) end
     if not name then -- (a macro that uses an item: /use Healing Potion)
       local okI, iname = API.Call("MacroItem", id)
       if okI and not isSecret(iname) and type(iname) == "string" then name = iname end
     end
-    return name -- not cached: a macro with [conditions] can switch spells at any moment
+    return name, rank, sid -- not cached: a macro with [conditions] can switch spells at any moment
   end
-  slotCache[action] = name or false
-  return name
+  slotCache[action] = name and { name, rank, sid } or false
+  return name, rank, sid
 end
+-- does a button (its spell and rank) take a rule's glow? Any rank, or the rule's own (2.4.0)
+local function Takes(rule, name, rank)
+  return name ~= nil and ns.RuleSpellName(rule) == name and (rule.rank == nil or rule.rank == rank)
+end
+G.Takes = Takes
 function G.ForgetSlots() wipe(slotCache) end
 
 -- /pt buttons: every shown button with a macro, or a rule's spell or item: what it holds and what
@@ -57,10 +66,11 @@ function G.ButtonReport()
     if action then
       local ok, kind = API.Call("ActionInfo", action)
       kind = ok and not isSecret(kind) and kind or nil
-      local name = ButtonSpell(b)
+      local name, rank = ButtonSpell(b)
+      local shownAs = name and (rank and format("%s (Rank %d)", name, rank) or name)
       if kind == "macro" or (name and ruled[name]) then
         lines[#lines + 1] = format("%s (slot %d): %s%s%s", b:GetName() or "?", action, kind or "?",
-          kind == "macro" and (" -> " .. (name or "|cffff6060nothing Proc This! can read|r")) or (" " .. (name or "?")),
+          kind == "macro" and (" -> " .. (shownAs or "|cffff6060nothing Proc This! can read|r")) or (" " .. (shownAs or "?")),
           (name and ruled[name]) and " |cff60ff60(has a rule)|r" or "")
       end
     end
@@ -644,7 +654,9 @@ function Evaluate(rule)
     checks[#checks + 1] = Entry(st, why, g)
   end
   if rule.usable then
-    local st, why, g = Once("usable|" .. name .. "|" .. tostring(item), S.Usable, name, item)
+    -- (2.4.0: a rule for one rank: that rank's own spell, as on your bars: its own mana cost)
+    local which = (rule.rank and not item and rankIDs[name .. "|" .. rule.rank]) or name
+    local st, why, g = Once("usable|" .. tostring(which) .. "|" .. tostring(item), S.Usable, which, item)
     if st == R.FALSE then return R.FALSE, why end
     checks[#checks + 1] = Entry(st, why, g)
   end
@@ -682,15 +694,24 @@ function G.Update()
   -- what the shown buttons hold: only rules for those spells are worked out (a rule another rule
   -- uses is worked out when that one is)
   wipe(plain); wipe(terms); wipe(onBars); wipe(shown)
+  -- (2.4.0: a rule for one rank glows only that rank's buttons: results are kept per spell and
+  -- rank, "Earth Shock|6", and per spell for any rank, "Earth Shock|*")
+  wipe(rankIDs)
   for _, b in ipairs(list) do
-    local name = b:IsVisible() and ButtonSpell(b)
-    if name then shown[b] = name; onBars[name] = true end
+    if b:IsVisible() then
+      local name, rank, sid = ButtonSpell(b)
+      if name then
+        shown[b] = { name, rank }; onBars[name] = true
+        if rank and sid then rankIDs[name .. "|" .. rank] = sid end
+      end
+    end
   end
   local testing = GetTime() < testUntil
   local nRules, nSkipped = 0, 0
   for _, rule in ipairs(ns.db.rules) do
-    local name = ns.RuleSpellName(rule)
-    if name and not onBars[name] then nSkipped = nSkipped + 1
+    local spell = ns.RuleSpellName(rule)
+    local name = spell and (spell .. "|" .. (rule.rank or "*"))
+    if spell and not onBars[spell] then nSkipped = nSkipped + 1
     elseif name and not plain[name] then
       if testing then
         if rule.enabled then plain[name] = { { rule = rule } } end
@@ -713,14 +734,28 @@ function G.Update()
       end
     end
   end
-  -- the GATED terms of each spell made exclusive: one layer each
-  for name, tl in pairs(terms) do
-    if not plain[name] then terms[name] = (R.Disjoint(tl, InvertGate, MAX_LAYERS)) end
+  -- each button: its rank's rules and the any-rank ones; a plain yes wins (its rank's first), else
+  -- the GATED terms of both made exclusive, one layer each (worked out once per spell and rank)
+  local layersOf = {}
+  local function Layers(name, rank)
+    local exact, any = name .. "|" .. tostring(rank or "-"), name .. "|*"
+    local key = exact
+    if layersOf[key] == nil then
+      local p = plain[exact] or plain[any]
+      if p then layersOf[key] = p
+      else
+        local tl = {}
+        for _, t in ipairs(terms[exact] or {}) do tl[#tl + 1] = t end
+        for _, t in ipairs(terms[any] or {}) do tl[#tl + 1] = t end
+        layersOf[key] = #tl > 0 and (R.Disjoint(tl, InvertGate, MAX_LAYERS)) or false
+      end
+    end
+    return layersOf[key] or nil
   end
   local nGlow = 0
   for _, b in ipairs(list) do
-    local name = shown[b]
-    local layers = name and (plain[name] or terms[name])
+    local s = shown[b]
+    local layers = s and Layers(s[1], s[2])
     if layers and #layers > 0 then Show(b, layers); nGlow = nGlow + 1 else Hide(b) end
   end
   local ms = clock() - t0
@@ -746,10 +781,9 @@ end
 
 -- buttons showing a rule's spell (for the settings window)
 function G.CountButtons(rule)
-  local name = ns.RuleSpellName(rule)
-  if not name then return 0 end
+  if not ns.RuleSpellName(rule) then return 0 end
   local n = 0
-  for _, b in ipairs(Buttons()) do if ButtonSpell(b) == name then n = n + 1 end end
+  for _, b in ipairs(Buttons()) do if Takes(rule, ButtonSpell(b)) then n = n + 1 end end
   return n
 end
 
