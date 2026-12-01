@@ -756,6 +756,9 @@ local function BuildEditWindow()
   editor = BuildEditor(content)
   -- Apply: the draft becomes the rule (a new one is added at the end of your list); Cancel (or the
   -- window closing) drops it
+  local cancel = UI.Button(editWin, CANCEL or "Cancel", 96, function() editWin:Hide() end)
+  cancel.tip = "Close without saving: a new rule isn't added, changes to this one are dropped."
+  cancel:SetPoint("BOTTOMRIGHT", -16, 14)
   local apply = UI.Button(editWin, "Apply", 96, function()
     if not draft then return end
     local at
@@ -769,10 +772,7 @@ local function BuildEditWindow()
     editWin:Hide()
   end)
   apply.tip = "Save this rule (a new one is added to your list) and close."
-  apply:SetPoint("BOTTOMRIGHT", -16, 14)
-  local cancel = UI.Button(editWin, CANCEL or "Cancel", 96, function() editWin:Hide() end)
-  cancel.tip = "Close without saving: a new rule isn't added, changes to this one are dropped."
-  cancel:SetPoint("RIGHT", apply, "LEFT", -8, 0)
+  apply:SetPoint("RIGHT", cancel, "LEFT", -8, 0)   -- (Apply left of Cancel)
   editWin.apply = apply
   editWin:HookScript("OnHide", function()
     draft = nil; ns.Glow.preview = nil
