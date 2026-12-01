@@ -51,7 +51,8 @@ local function ButtonSpell(b)
 end
 -- does a button (its spell and rank) take a rule's glow? Any rank, or the rule's own (2.4.0)
 local function Takes(rule, name, rank)
-  return name ~= nil and ns.RuleSpellName(rule) == name and (rule.rank == nil or rule.rank == rank)
+  local want = ns.RuleRank(rule)
+  return name ~= nil and ns.RuleSpellName(rule) == name and (want == nil or want == rank)
 end
 G.Takes = Takes
 function G.ForgetSlots() wipe(slotCache) end
@@ -655,7 +656,8 @@ function Evaluate(rule)
   end
   if rule.usable then
     -- (2.4.0: a rule for one rank: that rank's own spell, as on your bars: its own mana cost)
-    local which = (rule.rank and not item and rankIDs[name .. "|" .. rule.rank]) or name
+    local want = not item and ns.RuleRank(rule)
+    local which = (want and rankIDs[name .. "|" .. want]) or name
     local st, why, g = Once("usable|" .. tostring(which) .. "|" .. tostring(item), S.Usable, which, item)
     if st == R.FALSE then return R.FALSE, why end
     checks[#checks + 1] = Entry(st, why, g)
@@ -724,7 +726,7 @@ function G.Update()
   local nRules, nSkipped = 0, 0
   for _, rule in ipairs(rules) do
     local spell = ns.RuleSpellName(rule)
-    local name = spell and (spell .. "|" .. (rule.rank or "*"))
+    local name = spell and (spell .. "|" .. (ns.RuleRank(rule) or "*"))
     if spell and not onBars[spell] then nSkipped = nSkipped + 1
     elseif name and not plain[name] then
       if testing then

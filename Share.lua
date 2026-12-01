@@ -148,7 +148,7 @@ local AURA_FIELDS = {
 }
 local RULE_FIELDS = {
   id = Number(1, 2 ^ 31), enabled = Bool, spell = Text(300),
-  label = Text(100), rank = Number(1, 100),   -- (2.4.0: its name and rank)
+  label = Text(100), rank = function(v) return v == "max" or Number(1, 100)(v) end,   -- (2.4.0: its name and rank; 2.4.2: "max")
   melee = Bool, usable = Bool, ready = Bool, control = Bool, combat = Bool, proc = Bool,
   color = Text(20), startStyle = Text(20), motion = Text(20), glowType = Text(40),
   scale = Number(0.3, 4), alpha = Number(0, 1), join = In(OneOf("and", "or")),

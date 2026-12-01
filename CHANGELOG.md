@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.2
+
+- New: "Max rank" in a rule's Rank. It glows your highest rank of the spell and follows on its own
+  when you learn a new one (put the new rank on your bars). A spell without ranks glows as with Any
+  rank. Shared rules keep it.
+
 ## 2.4.1
 
 - New: a Changelogs tab in the settings window (the note icon at the end of the icon row): the

@@ -152,7 +152,7 @@ local function BuildEditor(p)
   e.rankOpts = { { "any", "Any rank" } }
   e.rank = UI.Selector(p, 170, e.rankOpts, { function() local r = Rule(); return r and r.rank or "any" end,
     function(v) local r = Rule(); if r then r.rank = (v ~= "any") and v or nil; ui.Refresh(); Changed() end end }, nil,
-    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Click to switch; right-click to go back.")
+    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Max rank: your highest, and it follows when you learn a new one. Click to switch; right-click to go back.")
   e.spellNote = UI.Note(p, "Type it, or drag it from your spellbook or bags (trinkets, potions...). A rank glows only the buttons with that rank.")
   e.spellNote:SetWidth(EW)
 
@@ -522,8 +522,10 @@ local function BuildEditor(p)
     -- the rank list: Any rank, then each rank up to your highest (none for an item or a spell without ranks)
     for i = #e.rankOpts, 2, -1 do e.rankOpts[i] = nil end
     local top = name and not ns.RuleItem(r) and ns.MaxRank(name)
+    if top then e.rankOpts[#e.rankOpts + 1] = { "max", format("Max rank (%d)", top) } end
     for k = 1, top or 0 do e.rankOpts[#e.rankOpts + 1] = { k, format("Rank %d", k) } end
-    if r.rank and r.rank > (top or 0) then e.rankOpts[#e.rankOpts + 1] = { r.rank, format("Rank %d", r.rank) } end
+    if type(r.rank) == "number" and r.rank > (top or 0) then e.rankOpts[#e.rankOpts + 1] = { r.rank, format("Rank %d", r.rank) } end
+    if r.rank == "max" and not top then e.rankOpts[#e.rankOpts + 1] = { "max", "Max rank" } end
     e.rank.SetActive(#e.rankOpts > 1)
     e.enabled.Refresh(); e.RefreshLook(); e.spell.Refresh(); e.label.Refresh(); e.rank.Refresh(); e.newGroupBox.Refresh()
     for _, cb in ipairs(e.checks) do cb.Refresh() end
@@ -543,7 +545,9 @@ local function BuildEditor(p)
     lines[#lines + 1] = ResultLine(ns.Glow.Evaluate(r))
     local nb = ns.Glow.CountButtons(r)
     lines[#lines + 1] = nb > 0 and format("On your action bars: %d button%s", nb, nb == 1 and "" or "s")
-      or (r.rank and format("|cffff6060Rank %d isn't on any shown action bar.|r", r.rank) or "|cffff6060Not on any shown action bar.|r")
+      or (r.rank == "max" and ns.RuleRank(r) and format("|cffff6060Your max rank (Rank %d) isn't on any shown action bar.|r", ns.RuleRank(r)))
+      or (type(r.rank) == "number" and format("|cffff6060Rank %d isn't on any shown action bar.|r", r.rank))
+      or "|cffff6060Not on any shown action bar.|r"
     for _, a in ipairs(r.auras) do
       local an = ns.AuraName(r, a)
       if a.kind == "rule" then

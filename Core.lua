@@ -6,7 +6,8 @@ ns.isSecret = issecretvalue or function() return false end
 ns.canAccess = canaccessvalue or function(v) return not ns.isSecret(v) end
 function ns.Readable(v) return v ~= nil and not ns.isSecret(v) end
 function ns.Print(...) print("|cffffd200Proc This!:|r", ...) end
--- A rule: glow `spell` (every rank, matched by name; or one rank: `rank`, 2.4.0) while ALL of its
+-- A rule: glow `spell` (every rank, matched by name; or one rank: `rank`, 2.4.0, or "max": your
+-- highest, 2.4.2) while ALL of its
 -- checked conditions hold. `label`: the name you gave it (2.4.0; blank: its spell, and rank).
 --   auras       list of aura conditions, all must hold:
 --               { name = "" (name or ID; blank = the rule's spell), unit = "player" | "target",
@@ -162,7 +163,8 @@ function ns.RuleLabel(r)
   if named(r) then return strtrim(r.label) end
   local spell = ns.RuleSpellName(r)
   local name = spell or "(no spell)"
-  if r.rank then name = format("%s (Rank %d)", name, r.rank) end
+  if r.rank == "max" then name = name .. " (Max rank)"
+  elseif r.rank then name = format("%s (Rank %d)", name, r.rank) end
   local n, idx = 0, nil
   for i, x in ipairs(ns.db.rules) do
     if not named(x) and (ns.RuleSpellName(x) or "") == (spell or "") and x.rank == r.rank then n = n + 1 end
@@ -521,6 +523,12 @@ function ns.MaxRank(name)
   local ok, info = ns.API.Call("SpellInfo", name)
   local id = ok and type(info) == "table" and ns.Readable(info.spellID) and info.spellID
   return id and ns.SpellRank(id) or nil
+end
+-- The rank a rule glows right now: its own, your highest for "Max rank" (2.4.2: it follows when you
+-- learn a new one), or nil for any rank (also "Max rank" of a spell without ranks: every button).
+function ns.RuleRank(rule)
+  if rule.rank == "max" then return ns.MaxRank(ns.RuleSpellName(rule)) end
+  return rule.rank
 end
 
 -- the rule's item ID if it glows an item, not a spell (nil: a spell)

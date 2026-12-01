@@ -341,6 +341,9 @@ Results (2.0.0 release candidate):
   ("Earth Shock|6") and per spell for any rank ("Earth Shock|*"); a button takes both. A plain yes
   for its rank wins over one for any rank. Castable uses the rank's spell ID as on your bars.
 - Shared rules carry `label` and `rank`.
+- 2.4.2: `rank = "max"`: `ns.RuleRank` resolves it to your highest rank at each update (the game's
+  answer for the spell's name), so it follows a newly learned rank; nil (any rank) for a spell
+  without ranks.
 
 ## Apply and Cancel (2.4.1)
 

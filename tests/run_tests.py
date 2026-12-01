@@ -926,6 +926,30 @@ def _():
     C_Spell.IsSpellUsable = was
     """
 
+@test("max rank (2.4.2): glows your highest rank's buttons, and follows when you learn a new one")
+def _():
+    """
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Earth Shock", rank = "max" })
+    G.ForgetSlots(); G.Update()
+    assert(NS.RuleRank(r) == 6, "your highest now")
+    assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton6") == "", "rank 6's button only")
+    assert(NS.RuleLabel(r) == "Earth Shock (Max rank)", NS.RuleLabel(r))
+    -- a new rank learned (rank 7), put on the bars where rank 2 was: the rule follows
+    MOCK.spells[10414] = "Earth Shock"; MOCK.ranks[10414] = 7; MOCK.slots[6] = { "spell", 10414 }
+    G.ForgetSlots(); G.Update()
+    assert(NS.RuleRank(r) == 7 and MOCK.Glow("ActionButton6") == "glow" and MOCK.Glow("ActionButton4") == "", "now rank 7's")
+    MOCK.spells[10414], MOCK.ranks[10414], MOCK.slots[6] = nil, nil, { "spell", 8045 }
+    -- a spell without ranks: every button, as Any rank
+    local s = MOCK.Rule({ spell = "Stormstrike", rank = "max" })
+    assert(NS.RuleRank(s) == nil)
+    G.ForgetSlots(); G.Update()
+    assert(MOCK.Glow("ActionButton5") == "glow")
+    -- shared with it
+    local back = NS.Share.Import(NS.Share.Export({ r }))
+    assert(back and back[1].rank == "max", "max rank goes with a shared rule")
+    """
+
 @test("names (2.4.0): a rule's own name; else its spell and rank, numbered only when that's ambiguous")
 def _():
     """
