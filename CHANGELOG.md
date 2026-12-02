@@ -8,9 +8,9 @@
   tracked, so your rules still see it in combat; removing it in the Cooldown Manager's own settings
   would leave them guessing. Its slot stays where it was: drag hidden ones to the end of the Cooldown
   Manager's order and no gap shows.
-- New: "Center the buff icons" (Settings > Cooldown Manager). The Cooldown Manager's Tracked Buffs
-  grow from the middle of their row, like Cooldown Manager Centered (written from scratch, not
-  copied), and close up around the middle when one runs out or is hidden above. Its spacing and
+- New: "Center CDM Tracked Buffs" (Settings > Cooldown Manager). The Cooldown Manager's Tracked Buffs
+  grow from the center of their row, and close up around the center when one runs out or is
+  hidden above. Its spacing and
   Icon Direction are kept. Turning it off takes a /reload.
 
 ## 2.4.2

@@ -4,7 +4,7 @@ local _, ns = ...
 ns.Suite.Changes("Proc This!", {
   { "2.5.0", {
     "We've added Hide icons and bars (Settings > Cooldown Manager, or /pt hide): hide a buff or debuff's icon or bar in the Cooldown Manager, such as Flame Shock you already see on your target frame. It stays tracked, so your rules still see it in combat.",
-    "We've added Center the buff icons (Settings > Cooldown Manager): the Cooldown Manager's Tracked Buffs grow from the middle of their row, and close up when one runs out or is hidden.",
+    "We've added Center CDM Tracked Buffs (Settings > Cooldown Manager): the Cooldown Manager's Tracked Buffs grow from the middle of their row, and close up when one runs out or is hidden.",
   } },
   { "2.4.2", {
     "We've added Max rank to a rule's Rank: it glows your highest rank of the spell, and follows on its own when you learn a new one.",
