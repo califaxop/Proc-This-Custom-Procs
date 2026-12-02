@@ -40,6 +40,7 @@ ns.DEFAULTS = {
   -- them into each rule once, and nothing else reads them)
   cdmCheck = { chat = false }, -- the Cooldown Manager check at login (2.3.0): chat = a chat line instead of the window
   cdmHidden = {},      -- hidden in the Cooldown Manager (2.5.0): [cooldownID] = its name; still tracked (Hide.lua)
+  cdmCenter = false,   -- the Cooldown Manager's buff icons grow from the middle of their row (2.5.0, Hide.lua)
   chars = {},          -- each character's rules: chars["Name-Realm"] = { rules = {...}, class = "SHAMAN" }
 }
 -- A new character's first rules, on a fresh install (kept only if it knows the spell): the example

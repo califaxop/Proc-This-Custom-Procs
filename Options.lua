@@ -816,6 +816,12 @@ local function PageSettings(_, R)
   R:Section("Cooldown Manager")
   R:Check("Check it at login", { function() return not ns.db.cdmCheck.chat end, function(v) ns.db.cdmCheck.chat = not v end }, Changed,
     "At login, when the Cooldown Manager is off or doesn't track a buff or debuff your rules watch, a window says what to do (nothing when all is set). Off: a chat line instead. /pt check shows it any time.")
+  R:Check("Center the buff icons", { function() return ns.db.cdmCenter end, function(v)
+    ns.db.cdmCenter = v
+    if v then ns.Hide.Apply()
+    else ns.Print("buff icons centred: off. /reload puts them back in the Cooldown Manager's own places.") end
+  end }, Changed,
+    "The Cooldown Manager's Tracked Buffs grow from the middle of their row (as Cooldown Manager Centered does), and close up when one runs out or is hidden below. Its own spacing and Icon Direction are kept. Off: /reload.")
   local hideCount = R:Row("Hide icons and bars", "Buffs and debuffs you see elsewhere (Flame Shock on your target frame and nameplates): their icon or bar is hidden in the Cooldown Manager, but they stay tracked, so your rules still see them in combat. /pt hide opens the list too.")
   local hideBtn = UI.Button(hideCount, "Choose...", 110, function() ns.Hide.Open() end)
   hideBtn:SetPoint("LEFT", R.ctrl, 0)

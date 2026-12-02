@@ -5,6 +5,14 @@
 -- is only faded, and its slot stays where it is (the Cooldown Manager keeps the slots of hidden
 -- icons too), so put hidden ones last in its order and nothing shows a gap.
 -- Saved: ns.db.cdmHidden[cooldownID] = its name (for the list when it isn't tracked right now).
+--
+-- Centred buff icons (2.5.0, ns.db.cdmCenter): the Tracked Buffs row grows from its middle, the
+-- way Cooldown Manager Centered does it, written here from scratch. The Cooldown Manager keeps a
+-- slot for every icon (shown or not); after it lays the row out, and whenever an icon shows or
+-- hides, the icons showing (not the ones hidden above, so they leave no gap) are placed side by
+-- side around the row's middle, with the Cooldown Manager's own spacing and direction. Only the
+-- icons' places are set; nothing of Blizzard's is called. Turned off, Blizzard's own places come
+-- back with its next layout (a /reload).
 local _, ns = ...
 local H = {}
 ns.Hide = H
@@ -38,10 +46,60 @@ local function ApplyItem(viewer, f)
   end
 end
 
+local CENTER_VIEWER = "BuffIconCooldownViewer"
+local itemHooked = setmetatable({}, { __mode = "k" })
+local centering = false
+local function Num(v) if ns.Readable(v) and type(v) == "number" then return v end end
+local function Bool(v) if ns.Readable(v) and type(v) == "boolean" then return v end end
+
+-- the icons showing, side by side around the row's middle (in the Cooldown Manager's order)
+local function CenterIcons(viewer)
+  if centering or not (ns.db and ns.db.cdmCenter) then return end
+  local pool = viewer and viewer.itemFramePool
+  if not (pool and pool.EnumerateActive) then return end
+  local box = viewer.GetItemContainerFrame and viewer:GetItemContainerFrame() or viewer
+  local list = {}
+  for f in pool:EnumerateActive() do
+    if Num(f.layoutIndex) and f:IsShown() and not Hidden(f.cooldownID) then list[#list + 1] = f end
+  end
+  local n = #list
+  if n == 0 then return end
+  table.sort(list, function(a, b) return a.layoutIndex < b.layoutIndex end)
+  local horizontal = Bool(box.isHorizontal)
+  if horizontal == nil then horizontal = true end
+  -- which way the order runs: right (or up), as the Cooldown Manager's Icon Direction says
+  local forward
+  if horizontal then forward = Bool(box.layoutFramesGoingRight) ~= false
+  else forward = Bool(box.layoutFramesGoingUp) == true end
+  local pad = Num(horizontal and box.childXPadding or box.childYPadding) or 0
+  centering = true
+  for k, f in ipairs(list) do
+    -- (offsets in the icon's own units, like the Cooldown Manager's: its size plus the spacing)
+    local size = horizontal and f:GetWidth() or f:GetHeight()
+    local off = (k - (n + 1) / 2) * (size + pad)
+    if not forward then off = -off end
+    f:ClearAllPoints()
+    if horizontal then f:SetPoint("CENTER", box, "CENTER", off, 0)
+    else f:SetPoint("CENTER", box, "CENTER", 0, off) end
+  end
+  centering = false
+end
+H.CenterIcons = CenterIcons
+
 local function ApplyViewer(viewer)
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
-  for f in pool:EnumerateActive() do ApplyItem(viewer, f) end
+  local center = viewer == _G[CENTER_VIEWER]
+  for f in pool:EnumerateActive() do
+    ApplyItem(viewer, f)
+    -- an icon showing or hiding (it came up, ran out): the row closes up around the middle
+    if center and not itemHooked[f] and f.HookScript then
+      itemHooked[f] = true
+      local function again() if ns.db and ns.db.cdmCenter then Try(CenterIcons, viewer) end end
+      f:HookScript("OnShow", again); f:HookScript("OnHide", again)
+    end
+  end
+  if center then CenterIcons(viewer) end
 end
 
 -- every icon and bar now (after a change in the list)
@@ -62,6 +120,11 @@ function H.Hook()
       local function after() Try(ApplyViewer, v) end
       for _, m in ipairs({ "RefreshLayout", "RefreshData", "SetTooltipsShown" }) do
         if type(v[m]) == "function" then hooksecurefunc(v, m, after) end
+      end
+      -- after the Cooldown Manager lays the row out (it puts every icon back in its slot)
+      local box = v.GetItemContainerFrame and v:GetItemContainerFrame() or v
+      if name == CENTER_VIEWER and type(box.Layout) == "function" then
+        hooksecurefunc(box, "Layout", function() Try(CenterIcons, v) end)
       end
     end
   end
@@ -102,7 +165,7 @@ end
 function H.Set(cid, name, hide)
   ns.db.cdmHidden = ns.db.cdmHidden or {}
   ns.db.cdmHidden[cid] = hide and (name or true) or nil
-  H.Apply()
+  H.Apply() -- (centred: the row closes up around the middle)
   if H.onChange then pcall(H.onChange) end
 end
 

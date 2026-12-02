@@ -1061,8 +1061,8 @@ def hide_test(name):
 def _():
     """
     NS.Hide.Hook()
-    assert(#hooks == 6, "both viewers: RefreshLayout, RefreshData, SetTooltipsShown (after Blizzard's own)")
-    NS.Hide.Hook(); assert(#hooks == 6, "once only")
+    assert(#hooks == 7, "both viewers: RefreshLayout, RefreshData, SetTooltipsShown; the buff icons' Layout too")
+    NS.Hide.Hook(); assert(#hooks == 7, "once only")
     assert(fs._alpha == 1 and ls._alpha == 1, "nothing hidden yet")
     NS.Hide.Set(8050, "Flame Shock", true)
     assert(fs._alpha == 0 and ls._alpha == 1, "Flame Shock faded, Lightning Shield not")
@@ -1108,6 +1108,87 @@ def _():
     BuffIconCooldownViewer, BuffBarCooldownViewer = nil, nil
     NS.Hide.Hook(); NS.Hide.Apply()
     assert(#NS.Hide.List() == 0)
+    """
+
+CENTER_SETUP = """
+    local hooks = {}
+    hooksecurefunc = function(t, m, fn)
+      local orig = t[m]
+      t[m] = function(...) local r = orig(...); fn(...); return r end
+      hooks[#hooks + 1] = m
+    end
+    -- Tracked Buffs: 4 slots of 40 (spacing 2), going right; 1 and 3 showing, 2 hidden by the game, 4 by Proc This!
+    local icons = MOCK.obj("BuffIconCooldownViewer")
+    icons.isHorizontal, icons.layoutFramesGoingRight, icons.childXPadding = true, true, 2
+    icons.RefreshLayout = function() end; icons.RefreshData = function() end; icons.Layout = function() end
+    local items = {}
+    for i, cid in ipairs({ 945, 403, 8050, 17364 }) do
+      local f = MOCK.obj(); f.cooldownID, f.layoutIndex = cid, i
+      f.GetWidth = function() return 40 end
+      f.points = {}
+      f.ClearAllPoints = function(s) s.points = {} end
+      f.SetPoint = function(s, p, rel, rp, x, y) s.points[#s.points + 1] = { p, rel, rp, x, y } end
+      items[i] = f
+    end
+    items[2]._shown = false
+    icons.itemFramePool = MOCK.obj(); icons.itemFramePool._items = items
+    NS.db.cdmHidden = { [17364] = "Stormstrike" }
+"""
+
+
+def center_test(name):
+    def w(fn):
+        fn.__doc__ = CENTER_SETUP + fn.__doc__
+        return test(name)(fn)
+    return w
+
+
+@center_test("cdm center: off by default, nothing moved")
+def _():
+    """
+    NS.Hide.Hook()
+    assert(NS.db.cdmCenter == false, "off by default")
+    for _, f in ipairs(items) do assert(#f.points == 0, "not moved") end
+    """
+
+@center_test("cdm center: the icons showing sit around the row's middle (hidden ones leave no gap), in order and direction")
+def _():
+    """
+    NS.db.cdmCenter = true
+    NS.Hide.Hook()
+    local function x(f) local p = f.points[1]; return p and p[1] == "CENTER" and p[2] == icons and p[3] == "CENTER" and p[4] end
+    assert(x(items[1]) == -21 and x(items[3]) == 21, "two icons: -21, +21 (" .. tostring(x(items[1])) .. ", " .. tostring(x(items[3])) .. ")")
+    assert(#items[2].points == 0 and #items[4].points == 0, "the hidden ones aren't placed")
+    -- one comes up: three around the middle
+    items[2]:Show(); NS.Hide.CenterIcons(icons)
+    assert(x(items[1]) == -42 and x(items[2]) == 0 and x(items[3]) == 42, "three: -42, 0, +42")
+    -- the Cooldown Manager lays out again: centred again after it
+    items[1].points = {}; icons:Layout()
+    assert(x(items[1]) == -42, "after its layout")
+    -- Icon Direction left: the order runs right to left
+    icons.layoutFramesGoingRight = false; NS.Hide.CenterIcons(icons)
+    assert(x(items[1]) == 42 and x(items[3]) == -42, "leftward")
+    -- vertical
+    icons.isHorizontal, icons.layoutFramesGoingUp, icons.childYPadding = false, false, 4
+    items[1].GetHeight = function() return 30 end; items[2].GetHeight = items[1].GetHeight; items[3].GetHeight = items[1].GetHeight
+    NS.Hide.CenterIcons(icons)
+    local p = items[1].points[1]
+    assert(p[4] == 0 and p[5] == 34, "vertical, going down: the first on top (" .. tostring(p[5]) .. ")")
+    """
+
+@center_test("cdm center: hiding one closes the row up; an icon showing or hiding re-centres")
+def _():
+    """
+    NS.db.cdmCenter = true
+    NS.Hide.Hook()
+    NS.Hide.Set(945, "Lightning Shield", true)
+    local p = items[3].points[1]
+    assert(p and p[4] == 0, "only Flame Shock left: in the middle")
+    NS.Hide.Set(945, "Lightning Shield", false)
+    items[3]:Hide()
+    assert(items[3]._scripts.OnHide, "watches each icon")
+    p = items[1].points[1]
+    assert(p and p[4] == 0, "Flame Shock ran out: Lightning Shield in the middle")
     """
 
 print(f"\n{count - len(failures)}/{count} passed")
