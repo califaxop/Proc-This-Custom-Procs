@@ -39,6 +39,7 @@ ns.DEFAULTS = {
   -- (glowScale / glowStyle / glowAlpha: the old Look tab's one look for all rules; LoadDB copies
   -- them into each rule once, and nothing else reads them)
   cdmCheck = { chat = false }, -- the Cooldown Manager check at login (2.3.0): chat = a chat line instead of the window
+  cdmHidden = {},      -- hidden in the Cooldown Manager (2.5.0): [cooldownID] = its name; still tracked (Hide.lua)
   chars = {},          -- each character's rules: chars["Name-Realm"] = { rules = {...}, class = "SHAMAN" }
 }
 -- A new character's first rules, on a fresh install (kept only if it knows the spell): the example

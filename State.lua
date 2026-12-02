@@ -43,7 +43,7 @@ local function AuraByName(name)
 end
 
 -- In combat: Blizzard's Cooldown Manager keeps the buffs you track there up to date. Its icons
--- are read, never changed. Returns true/false if the buff is tracked there, nil if not.
+-- are read here, never changed (Hide.lua only fades the ones you hide; they're still read). Returns true/false if the buff is tracked there, nil if not.
 local CDM_VIEWERS = { "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
 local cdmNames = {} -- cooldownID -> { name = true }
 local function CooldownNames(cid)

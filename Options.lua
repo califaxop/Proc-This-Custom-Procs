@@ -816,6 +816,18 @@ local function PageSettings(_, R)
   R:Section("Cooldown Manager")
   R:Check("Check it at login", { function() return not ns.db.cdmCheck.chat end, function(v) ns.db.cdmCheck.chat = not v end }, Changed,
     "At login, when the Cooldown Manager is off or doesn't track a buff or debuff your rules watch, a window says what to do (nothing when all is set). Off: a chat line instead. /pt check shows it any time.")
+  local hideCount = R:Row("Hide icons and bars", "Buffs and debuffs you see elsewhere (Flame Shock on your target frame and nameplates): their icon or bar is hidden in the Cooldown Manager, but they stay tracked, so your rules still see them in combat. /pt hide opens the list too.")
+  local hideBtn = UI.Button(hideCount, "Choose...", 110, function() ns.Hide.Open() end)
+  hideBtn:SetPoint("LEFT", R.ctrl, 0)
+  local hideNote = UI.Note(hideCount, "")
+  hideNote:SetPoint("LEFT", hideBtn, "RIGHT", 10, 0)
+  local function HideCount()
+    local n = 0
+    for _ in pairs(ns.db.cdmHidden or {}) do n = n + 1 end
+    hideNote:SetText(n == 0 and "None hidden." or format("%d hidden.", n))
+  end
+  ns.Hide.onChange = HideCount
+  R:Track({ Refresh = HideCount })
   R:Section("Rules on other characters")
   local here = R:Note("")
   local others, pick = {}, nil
@@ -1041,6 +1053,9 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     if not ok then ns.Print("start-up error: " .. tostring(e)) end
     -- the Cooldown Manager check (2.3.0): once it has filled in, out of combat
     ns.Check.Start()
+    -- hidden in the Cooldown Manager (2.5.0)
+    local okH, eH = pcall(ns.Hide.Hook)
+    if not okH then ns.Print("start-up error: " .. tostring(eH)) end
     -- say once when another UI is found and its mode turned on
     ns.db.seenUI = ns.db.seenUI or {}
     if ns.HasEllesmere() and not ns.db.seenUI.eui then
@@ -1113,6 +1128,10 @@ SlashCmdList.PROCTHIS = function(msg)
   if (msg or ""):lower():match("^debug") then
     ns.Glow.debug = not ns.Glow.debug
     ns.Print("debug " .. (ns.Glow.debug and "on: each rule's status change is printed here (/pt debug again to stop)." or "off."))
+    return
+  end
+  if (msg or ""):lower():match("^hide") then
+    ns.Hide.Open()
     return
   end
   if (msg or ""):lower():match("^check") then

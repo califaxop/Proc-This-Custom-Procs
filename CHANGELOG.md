@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+- New: hide buffs and debuffs in the Cooldown Manager without untracking them (Settings > Cooldown
+  Manager > Hide icons and bars: Choose..., or `/pt hide`). Tick one and its icon or bar disappears, for
+  something you already see elsewhere (Flame Shock on your target frame and nameplates). It stays
+  tracked, so your rules still see it in combat; removing it in the Cooldown Manager's own settings
+  would leave them guessing. Its slot stays where it was: drag hidden ones to the end of the Cooldown
+  Manager's order and no gap shows.
+
 ## 2.4.2
 
 - New: "Max rank" in a rule's Rank. It glows your highest rank of the spell and follows on its own

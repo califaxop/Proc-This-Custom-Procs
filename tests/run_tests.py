@@ -1028,5 +1028,87 @@ def _():
     assert(NS.db.rules[2].spell == "Flame Shock" and #NS.db.rules == 2, "Apply: changed in place")
     """
 
+# ---------------------------------------------------------------------------------------------
+# Hidden in the Cooldown Manager (2.5.0)
+# ---------------------------------------------------------------------------------------------
+HIDE_SETUP = """
+    local hooks = {}
+    hooksecurefunc = function(t, m, fn)
+      local orig = t[m]
+      t[m] = function(...) local r = orig(...); fn(...); return r end
+      hooks[#hooks + 1] = m
+    end
+    -- a Tracked Bars viewer with Flame Shock (8050) and Lightning Shield (945), both up
+    local bars = MOCK.obj("BuffBarCooldownViewer")
+    local fs, ls = MOCK.obj(), MOCK.obj()
+    fs.cooldownID, fs.isActive = 8050, true
+    ls.cooldownID, ls.isActive = 945, true
+    bars.tooltipsShown = true
+    bars.itemFramePool = MOCK.obj(); bars.itemFramePool._items = { fs, ls }
+    bars.RefreshLayout = function() end
+    bars.RefreshData = function() end
+    MOCK.cdmOn = true
+"""
+
+
+def hide_test(name):
+    def w(fn):
+        fn.__doc__ = HIDE_SETUP + fn.__doc__
+        return test(name)(fn)
+    return w
+
+@hide_test("cdm hide: a hidden aura's icon is faded and its tooltip off; the rest untouched; nothing written to Blizzard's frames")
+def _():
+    """
+    NS.Hide.Hook()
+    assert(#hooks == 6, "both viewers: RefreshLayout, RefreshData, SetTooltipsShown (after Blizzard's own)")
+    NS.Hide.Hook(); assert(#hooks == 6, "once only")
+    assert(fs._alpha == 1 and ls._alpha == 1, "nothing hidden yet")
+    NS.Hide.Set(8050, "Flame Shock", true)
+    assert(fs._alpha == 0 and ls._alpha == 1, "Flame Shock faded, Lightning Shield not")
+    assert(NS.db.cdmHidden[8050] == "Flame Shock", "saved by cooldown ID, with its name")
+    for k in pairs(fs) do assert(k:sub(1, 1) == "_" or k == "cooldownID" or k == "isActive", "wrote " .. k .. " to Blizzard's frame") end
+    -- the Cooldown Manager refills: the frame now holds Lightning Shield, and the other Flame Shock
+    fs.cooldownID, ls.cooldownID = 945, 8050
+    _G.BuffBarCooldownViewer:RefreshData()
+    assert(fs._alpha == 1 and ls._alpha == 0, "follows the spell, not the frame")
+    NS.Hide.Set(8050, "Flame Shock", false)
+    assert(ls._alpha == 1 and NS.db.cdmHidden[8050] == nil, "shown again")
+    """
+
+@hide_test("cdm hide: a hidden aura is still tracked and read in combat (rules keep the exact answer)")
+def _():
+    """
+    NS.Hide.Hook()
+    NS.Hide.Set(8050, "Flame Shock", true)
+    MOCK.locked, MOCK.inCombat = true, true
+    assert(S.Tracked("Flame Shock"), "still tracked")
+    local ok = pcall(function() return S.TargetDebuff("Flame Shock", true) end)
+    assert(ok, "reads it")
+    """
+
+@hide_test("cdm hide: the list names what's tracked now, and hidden ones that aren't (by name, sorted)")
+def _():
+    """
+    NS.db.cdmHidden = { [403] = "Lightning Bolt" }
+    local l = NS.Hide.List()
+    assert(#l == 3, "two tracked + one hidden not tracked now: " .. #l)
+    assert(l[1].name == "Flame Shock" and l[1].tracked and not l[1].hidden, "Flame Shock first")
+    assert(l[2].name == "Lightning Bolt" and not l[2].tracked and l[2].hidden, "the hidden one, not tracked now")
+    assert(l[3].name == "Lightning Shield", "then Lightning Shield")
+    NS.Hide.Open()
+    assert(_G.ProcThisCDMHide, "the window opens")
+    """
+
+@test("cdm hide: an old save gets an empty list; no viewers (Cooldown Manager missing) is harmless",
+      saved='ProcThisDB = { chars = {} }')
+def _():
+    """
+    assert(type(NS.db.cdmHidden) == "table" and next(NS.db.cdmHidden) == nil, "empty list added")
+    BuffIconCooldownViewer, BuffBarCooldownViewer = nil, nil
+    NS.Hide.Hook(); NS.Hide.Apply()
+    assert(#NS.Hide.List() == 0)
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

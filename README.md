@@ -28,6 +28,7 @@ Pick a spell, set your conditions, and Proc This! puts Blizzard's own proc glow 
 | Command | Does |
 |---|---|
 | `/pt` (or `/proc`, `/procthis`) | Open settings |
+| `/pt hide` | Hide buffs and debuffs in the Cooldown Manager (they stay tracked for your rules) |
 | `/pt test` | Show every glow for 3 seconds |
 | `/pt auras` | List auras and spell IDs (out of combat) |
 | `/pt spell <spell>` (or `/pt cast`) | A spell's cast time right now, how long its buff or debuff lasts, and whether it has charges |
@@ -52,6 +53,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.5.0:** New: hide a buff or debuff's icon or bar in the Cooldown Manager while it stays tracked (Settings > Cooldown Manager > Hide icons and bars, or `/pt hide`), such as Flame Shock you already see on your target frame and nameplates. Your rules still see it in combat.
 - **2.4.2:** We've added Max rank to a rule's Rank: it glows your highest rank of the spell, and follows on its own when you learn a new one.
 - **2.4.1:** We've added a Changelogs tab to the settings window (the note icon at the end of the icon row). New: the rule window has Apply and Cancel: "+ Add rule" adds a rule only when you apply it, and Cancel drops your changes. Fixed: the "From a template" names no longer run over their button; its tooltip says what each template does.
 - **2.4.0:** New: give each rule its own name, and pick which rank of its spell glows (Any rank, or one rank: only the buttons with that rank on them). Two rules can now glow two ranks of one spell under different conditions; Castable checks that rank's own mana cost.

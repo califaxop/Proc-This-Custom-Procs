@@ -1,0 +1,177 @@
+-- Hidden in the Cooldown Manager (2.5.0): buffs and debuffs you track there for your rules but
+-- already see elsewhere (Flame Shock on the target frame and nameplates). Its icon or bar is made
+-- invisible (no tooltip either); it stays tracked, so the Cooldown Manager keeps following it and
+-- Proc This! still reads it in combat. Nothing of Blizzard's is changed or written to: the frame
+-- is only faded, and its slot stays where it is (the Cooldown Manager keeps the slots of hidden
+-- icons too), so put hidden ones last in its order and nothing shows a gap.
+-- Saved: ns.db.cdmHidden[cooldownID] = its name (for the list when it isn't tracked right now).
+local _, ns = ...
+local H = {}
+ns.Hide = H
+local UI = ns.UI
+
+local VIEWERS = { "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
+local faded = setmetatable({}, { __mode = "k" }) -- item frames we faded (to bring back when shown again)
+local hooked = {}
+
+local function Try(fn, ...)
+  local ok, e = pcall(fn, ...)
+  if not ok and not H.warned then H.warned = true; ns.Print("hiding in the Cooldown Manager: " .. tostring(e)) end
+end
+
+local function Hidden(cid)
+  local t = ns.db and ns.db.cdmHidden
+  return t ~= nil and ns.Readable(cid) and type(cid) == "number" and t[cid] ~= nil
+end
+H.IsHidden = Hidden
+
+local function ApplyItem(viewer, f)
+  if Hidden(f.cooldownID) then
+    f:SetAlpha(0)
+    if f.SetMouseMotionEnabled then f:SetMouseMotionEnabled(false) end
+    faded[f] = true
+  elseif faded[f] then
+    faded[f] = nil
+    f:SetAlpha(1)
+    local tips = viewer.tooltipsShown
+    if f.SetMouseMotionEnabled then f:SetMouseMotionEnabled(not (ns.Readable(tips) and tips == false)) end
+  end
+end
+
+local function ApplyViewer(viewer)
+  local pool = viewer and viewer.itemFramePool
+  if not (pool and pool.EnumerateActive) then return end
+  for f in pool:EnumerateActive() do ApplyItem(viewer, f) end
+end
+
+-- every icon and bar now (after a change in the list)
+function H.Apply()
+  for _, name in ipairs(VIEWERS) do
+    local v = _G[name]
+    if v then Try(ApplyViewer, v) end
+  end
+end
+
+-- after the Cooldown Manager lays out or refills its icons (new frames, or new spells in them),
+-- and after it turns their tooltips back on
+function H.Hook()
+  for _, name in ipairs(VIEWERS) do
+    local v = _G[name]
+    if v and not hooked[v] and hooksecurefunc then
+      hooked[v] = true
+      local function after() Try(ApplyViewer, v) end
+      for _, m in ipairs({ "RefreshLayout", "RefreshData", "SetTooltipsShown" }) do
+        if type(v[m]) == "function" then hooksecurefunc(v, m, after) end
+      end
+    end
+  end
+  H.Apply()
+end
+
+-- what the Cooldown Manager tracks as buffs and bars now (and anything hidden that isn't), by name:
+-- { { cid, name, icon, hidden, tracked }, ... }
+function H.List()
+  local seen, list = {}, {}
+  local function add(cid, name, icon, tracked)
+    if seen[cid] then return end
+    seen[cid] = true
+    list[#list + 1] = { cid = cid, name = name, icon = icon, hidden = Hidden(cid), tracked = tracked }
+  end
+  for _, vname in ipairs(VIEWERS) do
+    local v = _G[vname]
+    local pool = v and v.itemFramePool
+    if pool and pool.EnumerateActive then
+      for f in pool:EnumerateActive() do
+        local cid = f.cooldownID
+        if ns.Readable(cid) and type(cid) == "number" then
+          local ok, info = ns.API.Call("CooldownViewerInfo", cid)
+          local id = ok and type(info) == "table" and info.spellID
+          local name = ns.Readable(id) and ns.SpellName(id)
+          if name then add(cid, name, C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id), true) end
+        end
+      end
+    end
+  end
+  for cid, name in pairs(ns.db.cdmHidden or {}) do
+    if type(cid) == "number" then add(cid, type(name) == "string" and name or ("#" .. cid), nil, false) end
+  end
+  table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.cid < b.cid end)
+  return list
+end
+
+function H.Set(cid, name, hide)
+  ns.db.cdmHidden = ns.db.cdmHidden or {}
+  ns.db.cdmHidden[cid] = hide and (name or true) or nil
+  H.Apply()
+  if H.onChange then pcall(H.onChange) end
+end
+
+---------------------------------------------------------------------------
+-- The window: each buff and debuff the Cooldown Manager tracks, a box to hide it there
+---------------------------------------------------------------------------
+local MAX_ROWS = 24
+local win
+local function Build()
+  win = UI.Popup("ProcThisCDMHide", 440, 300, "Proc This!")
+  win.head = UI.Font(win, "GameFontNormalLarge", "Hide in the Cooldown Manager")
+  win.head:SetPoint("TOPLEFT", 24, -34)
+  win.body = UI.Font(win, "GameFontHighlight", "Ticked: its icon or bar is hidden. It stays tracked, so your rules still see it in combat.")
+  win.body:SetPoint("TOPLEFT", win.head, "BOTTOMLEFT", 0, -10)
+  win.body:SetWidth(392); win.body:SetSpacing(2)
+  win.rows = {}
+  win.empty = UI.Note(win, "", 392)
+  win.foot = UI.Note(win, "Its slot stays where it was: in the Cooldown Manager's settings (/cooldownmanager), drag hidden ones to the end so no gap shows.", 392)
+  local ok = UI.Button(win, "Done", 96, function() win:Hide() end)
+  ok:SetPoint("BOTTOMRIGHT", -18, 18)
+end
+
+local function Row(i)
+  local r = win.rows[i]
+  if r then return r end
+  r = CreateFrame("Frame", nil, win)
+  r:SetSize(392, 26)
+  r.check = UI.Check(r, { function() return r.item and r.item.hidden end,
+    function(v) if r.item then r.item.hidden = v; H.Set(r.item.cid, r.item.name, v) end end })
+  r.check:SetPoint("LEFT", -6, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK")
+  r.icon:SetSize(20, 20); r.icon:SetPoint("LEFT", 26, 0)
+  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.label = UI.Font(r, "GameFontHighlight", "")
+  r.label:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+  win.rows[i] = r
+  return r
+end
+
+function H.Open()
+  if not win then Build() end
+  local list = H.List()
+  local y = -34 - 24 - (win.body:GetStringHeight() or 30) - 14
+  local shown = math.min(#list, MAX_ROWS)
+  for i = 1, shown do
+    local r, item = Row(i), list[i]
+    r.item = item
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 24, y)
+    r.icon:SetTexture(item.icon or 134400) -- (the question mark: not tracked right now)
+    r.label:SetText(item.name .. (item.tracked and "" or "  |cff999999(not tracked now)|r"))
+    r.check.Refresh()
+    r:Show()
+    y = y - 26
+  end
+  for i = shown + 1, #win.rows do win.rows[i]:Hide(); win.rows[i].item = nil end
+  if #list == 0 then
+    win.empty:SetText(GetCVarBool and GetCVarBool("cooldownViewerEnabled")
+      and "The Cooldown Manager tracks no buffs or debuffs right now (its Tracked Buffs and Tracked Bars)."
+      or "The Cooldown Manager is off. Turn it on in Options > Gameplay Enhancements.")
+  elseif #list > shown then
+    win.empty:SetText(format("And %d more (only the first %d fit here).", #list - shown, shown))
+  else
+    win.empty:SetText("")
+  end
+  win.empty:ClearAllPoints(); win.empty:SetPoint("TOPLEFT", 24, y - 4)
+  if win.empty:GetText() ~= "" then y = y - (win.empty:GetStringHeight() or 14) - 8 end
+  win.foot:ClearAllPoints(); win.foot:SetPoint("TOPLEFT", 24, y - 10)
+  y = y - 10 - (win.foot:GetStringHeight() or 28)
+  win:SetHeight(-y + 60)
+  win:Show()
+  return win
+end
