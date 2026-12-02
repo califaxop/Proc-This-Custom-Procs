@@ -1011,7 +1011,7 @@ function ns.OpenOptions()
   if w then UI.ToggleWindow(w) end
   return w
 end
-UI.JoinSuite("Proc This!", "Custom procs: glow any spell when your conditions are met.",
+UI.JoinSuite("Proc This!", "Glow any spell when your conditions are met.",
   "Interface\\AddOns\\ProcThis\\media\\Logo", 2, GetWindow)
 
 ---------------------------------------------------------------------------
