@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+
+- New: Spell conditions. [Spell] [Flame Shock] [Not usable] holds while Flame Shock is on cooldown or
+  you can't cast it (not enough mana, not known); [Usable] while it's castable and off cooldown. The
+  global cooldown doesn't count. Blank spell: the rule's own. Hidden in combat, the game decides,
+  as for a rule's own Castable and Off cooldown checks.
+
 ## 2.5.0
 
 - New: hide buffs and debuffs in the Cooldown Manager without untracking them (Settings > Cooldown

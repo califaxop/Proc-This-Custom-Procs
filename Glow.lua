@@ -500,6 +500,22 @@ function G.CheckAura(rule, a)
     if nst == R.UNKNOWN or nst == R.ERROR then return nst, format("rule %s: %s", label, nwhy or "?") end
     return nst, nwhy, ngs
   end
+  if a.kind == "usable" then
+    -- (2.6.0) "Spell X is (not) usable": castable (known, enough mana) and off cooldown, as the
+    -- rule's own Usable and Ready checks read them. Not usable: on cooldown, or not castable.
+    local sp = ns.AuraName(rule, a)
+    if not sp then return R.UNKNOWN, "name the spell" end
+    local rows = {}
+    -- (read once per pass under the same keys as the rules' own checks: one hidden value, one gate)
+    for _, k in ipairs({ { "usable", S.Usable }, { "ready", S.Ready } }) do
+      local st, why, g = G.Once(k[1] .. "|" .. sp .. "|nil", k[2], sp)
+      if st == R.GATED and g and g.kind then g = R.Gates({ g }) end
+      rows[#rows + 1] = { st, why and (sp .. ": " .. why) or nil, g }
+    end
+    local st, why, gs = R.All(rows)
+    if a.mode ~= "missing" then return st, why, gs end
+    return R.Not(st, why, gs, InvertGate, format("%s is usable", sp))
+  end
   if a.kind == "instant" then
     -- "Spell X is (not) instant cast": from its current cast time
     local sp = ns.AuraName(rule, a)
@@ -576,6 +592,7 @@ local function Once(key, fn, ...)
   if not v then v = { fn(...) }; pass[key] = v end
   return v[1], v[2], v[3]
 end
+G.Once = Once
 
 local Evaluate
 function G.Evaluate(rule)

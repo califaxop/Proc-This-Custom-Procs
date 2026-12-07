@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
+  { "2.6.0", {
+    "We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.",
+  } },
   { "2.5.0", {
     "We've added Hide icons and bars (Settings > Cooldown Manager, or /pt hide): hide a buff or debuff's icon or bar in the Cooldown Manager, such as Flame Shock you already see on your target frame. It stays tracked, so your rules still see it in combat.",
     "We've added Center CDM Tracked Buffs (Settings > Cooldown Manager): the Cooldown Manager's Tracked Buffs grow from the middle of their row, and close up when one runs out or is hidden.",

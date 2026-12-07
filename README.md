@@ -9,6 +9,7 @@ Pick a spell, set your conditions, and Proc This! puts Blizzard's own proc glow 
 - **Fits your UI:** EllesmereUI found by itself: the glow follows its shaped buttons and you can pick its glow styles (autocast shine, pixel lines, GCD ants...). The settings window is the game's own Settings design.
 - **Buffs & debuffs:** on you or your target, active or missing, as many as you like.
 - **Groups with AND / OR:** e.g. *(Buff X or Buff Y) and (Debuff Z and Debuff W)*.
+- **Spell usable:** glow while another spell is usable, or isn't (on cooldown, not enough mana): Earth Shock while Flame Shock is not usable.
 - **Instant cast:** glow while a spell is instant (or isn't): Maelstrom Weapon at 5, Nature's Swiftness, Presence of Mind, Shadow Trance and more.
 - **Health, mana, combo points, rage & energy:** compare with >, >=, <, <= or =, e.g. Healing Wave when your target's health is < 40%, Evocation when your mana is < 20%, Eviscerate at >= 5 combo points, Sinister Strike at >= 45 energy. Works in combat too: when the game hides the number, it checks it for you.
 - **Rules per character:** each character has its own rules; copy another character's in Settings.
@@ -53,6 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.6.0:** We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.
 - **2.5.0:** New: hide a buff or debuff's icon or bar in the Cooldown Manager while it stays tracked (Settings > Cooldown Manager > Hide icons and bars, or `/pt hide`), such as Flame Shock you already see on your target frame and nameplates. Your rules still see it in combat. Also new: Center CDM Tracked Buffs, so the Tracked Buffs row grows from its middle.
 - **2.4.2:** We've added Max rank to a rule's Rank: it glows your highest rank of the spell, and follows on its own when you learn a new one.
 - **2.4.1:** We've added a Changelogs tab to the settings window (the note icon at the end of the icon row). New: the rule window has Apply and Cancel: "+ Add rule" adds a rule only when you apply it, and Cancel drops your changes. Fixed: the "From a template" names no longer run over their button; its tooltip says what each template does.

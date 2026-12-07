@@ -385,6 +385,52 @@ def _():
     end
     """
 
+@test("spell rows (2.6.0): another spell usable / not usable (on cooldown, or not castable); hidden -> the layers open exactly then")
+def _():
+    """
+    wipe(NS.db.rules)
+    local row = { kind = "usable", name = "Flame Shock", mode = "missing" }
+    local r = MOCK.Rule({ spell = "Lightning Bolt", usable = false, ready = false, auras = { row } })
+    MOCK.usable, MOCK.cooldown = true, { isActive = true, isOnGCD = false }
+    assert(Eval(r) == R.TRUE, "on cooldown: not usable")
+    MOCK.cooldown = { isActive = true, isOnGCD = true }
+    local st, why = Eval(r); assert(st == R.FALSE and why == "Flame Shock is usable", tostring(why))
+    MOCK.usable = false
+    assert(Eval(r) == R.TRUE, "not enough mana: not usable")
+    row.mode = "present"
+    st, why = Eval(r); assert(st == R.FALSE and why:find("^Flame Shock: not castable"), tostring(why))
+    MOCK.usable, MOCK.cooldown = true, { isActive = false, isOnGCD = false }
+    assert(Eval(r) == R.TRUE)
+    row.name = ""
+    assert(Eval(r) == R.TRUE, "blank: the rule's own spell")
+    -- hidden in combat: not usable = (not castable) or (on cooldown)
+    row.name, row.mode = "Flame Shock", "missing"
+    MOCK.Combat(true)
+    MOCK.usable, MOCK.cooldown = MOCK.Secret("U"), { isActive = MOCK.Secret("C"), isOnGCD = MOCK.Secret(false) }
+    st = Eval(r); assert(st == R.GATED)
+    G.Update()
+    for m = 0, 3 do
+      local U, C = m % 2 == 1, math.floor(m / 2) % 2 == 1
+      local open = MOCK.OpenLayers("ActionButton2", { U = U, C = C })
+      assert(open == (((not U) or C) and 1 or 0), "U C = " .. tostring(U) .. tostring(C) .. ": " .. open)
+    end
+    """
+
+@test("spell rows (2.6.0): the rule editor shows one; sharing keeps it")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Earth Shock", auras = { { kind = "usable", name = "Flame Shock", mode = "missing" } } })
+    NS.OpenOptions()
+    NS.OpenRuleEditor(r)
+    assert(_G.ProcThisRuleEditor._shown)
+    _G.ProcThisRuleEditor:Hide()
+    local back = assert(NS.Share.Import(NS.Share.Export(NS.db.rules)))
+    local a = back[1].auras[1]
+    assert(a.kind == "usable" and a.name == "Flame Shock" and a.mode == "missing")
+    """
+
 @test("several rules for one spell: both GATED -> both count (1.16.0: only the first); TRUE wins")
 def _():
     """

@@ -96,7 +96,7 @@ local CHECKS = {
   { "proc",    "The game flags it as a proc" },
 }
 local UNITS = { { "player", "Self" }, { "target", "Target" } }
-local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "health", "Health" }, { "mana", "Mana" },
+local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
   { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" } }
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
@@ -104,6 +104,7 @@ local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
 -- every condition reads [Kind] [Who] [What] [State]: [Debuff] [Target] [Stormstrike] [Active],
 -- [Rule] [Lightning Bolt] [Inactive], [Instant Cast] [Lightning Bolt] [Active], [Health] [Self] [Below] [40] %
 local IMODES = { { "present", "Active" }, { "missing", "Inactive" } }
+local UMODES = { { "present", "Usable" }, { "missing", "Not usable" } } -- (2.6.0: [Spell] [Flame Shock] [Not usable])
 local RMODES = IMODES
 local MODES = IMODES
 
@@ -261,9 +262,12 @@ local function BuildEditor(p)
     local function refresh() ui.Refresh(); Changed() end
     row.unit = UI.Toggle(row, 62, UNITS, Field(A, "unit"), refresh, "On you (Self) or on your target. Click to switch.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), or Rule (another of your rules is active, or isn't). Click to switch; right-click to go back.")
+      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), or Rule (another of your rules is active, or isn't). Click to switch; right-click to go back.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
     row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to switch.")
+    -- for Spell rows, after the spell: usable now or not
+    row.umode = UI.Toggle(row, 80, UMODES, Field(A, "mode"), refresh,
+      "Usable: glow while the spell is castable and off cooldown. Not usable: while it's on cooldown, or you can't cast it (not enough mana, not known). Click to switch.")
     -- for Rule rows, after the rule: Active / Inactive
     row.rmode = UI.Toggle(row, 70, RMODES, Field(A, "mode"), refresh,
       "Glow while the rule you pick is active (its conditions are met right now), or while it's inactive. Click to switch.")
@@ -345,19 +349,21 @@ local function BuildEditor(p)
       -- (a combo points row starts at 5; a number from another kind of row is brought into range)
       if a.kind == "combo" and (not a.pct or a.pct > 5) then a.pct = 5 end
       if (a.kind == "rage" or a.kind == "energy") and not a.pct then a.pct = 50 end
-      for _, w in ipairs({ row.unit, row.imode, row.rmode, row.kind, row.mode, row.name, row.mine, row.dur, row.charges, row.usedBy, row.op, row.pct, row.ruleSel }) do w.Refresh() end
-      local instant = a.kind == "instant"
+      for _, w in ipairs({ row.unit, row.imode, row.umode, row.rmode, row.kind, row.mode, row.name, row.mine, row.dur, row.charges, row.usedBy, row.op, row.pct, row.ruleSel }) do w.Refresh() end
+      local spellRow = a.kind == "usable"
+      local instant = a.kind == "instant" or spellRow -- (laid out alike: [Kind] [Spell] [State])
       local health = a.kind == "health" or a.kind == "mana" or power -- (a row that compares a number)
       row.pctSign:SetText(POWER_UNIT[a.kind] or "%")
       row.unit:SetShown(not instant and not isRule and not power); row.mode:SetShown(not instant and not health and not isRule)
       row.name:SetWidth(instant and 150 or 116)
-      row.imode:SetShown(instant); row.rmode:SetShown(isRule)
+      row.imode:SetShown(instant and not spellRow); row.umode:SetShown(spellRow); row.rmode:SetShown(isRule)
       row.op:SetShown(health); row.pct:SetShown(health); row.pctSign:SetShown(health)
       row.ruleSel:SetShown(isRule)
       row.name:SetShown(not health and not isRule)
       -- [Kind] [Who] [What] [State], left to right (the dot and the remove button after)
       local chain
       if isRule then chain = { row.kind, row.ruleSel, row.rmode }
+      elseif spellRow then chain = { row.kind, row.name, row.umode }
       elseif instant then chain = { row.kind, row.name, row.imode }
       elseif power then chain = { row.kind, row.op, row.pct, row.pctSign }
       elseif health then chain = { row.kind, row.unit, row.op, row.pct, row.pctSign }
@@ -577,6 +583,11 @@ local function BuildEditor(p)
           or (why == "none" and "no target") or (why == "nomana" and "no mana")
           or "|cffffd200hidden: the game decides|r"
         lines[#lines + 1] = format("%s: %s (glows at %s %d%%)", who, now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 40)
+      elseif an and a.kind == "usable" then
+        local st, why = ns.Result.All({ { ns.State.Usable(an) }, { ns.State.Ready(an) } })
+        lines[#lines + 1] = format("%s: %s", an, st == ns.Result.TRUE and "|cff60ff60usable now|r"
+          or st == ns.Result.FALSE and ("not usable (" .. (why or "?") .. ")")
+          or st == ns.Result.GATED and "|cffffd200hidden: the game decides|r" or "|cffffd200can't tell|r")
       elseif an and a.kind == "instant" then
         local ct = ns.State.CastTime(an)
         lines[#lines + 1] = format("%s: %s", an, ct == nil and "|cffffd200cast time hidden|r"
@@ -897,6 +908,7 @@ local function PageHelp(p, R)
   para("Health and Mana rows: yours or your target's, compared with a %: > (more than), >= (at least), < (less than), <= (at most) or = (exactly). Example: Healing Wave glows while your target's health is < 40%; Evocation while your mana is < 20%. When the game hides the value (health in combat, your mana always), the game itself checks it against your % and switches the glow: Proc This! never sees the number. A dead target, or one without mana, never counts.", true)
   para("Combo Points, Rage and Energy rows: yours, compared with an amount the same way. Example: Eviscerate glows while your combo points are >= 5, or = 3; Sinister Strike while your energy is >= 45. Combo points are always readable; when the game hides rage or energy (in combat), the game itself checks them.", true)
   para("Instant Cast rows: the spell is instant cast right now, from its cast time (readable in combat). Covers Maelstrom Weapon at 5 stacks, Nature's Swiftness, Presence of Mind, Shadow Trance and the like. Example: Lightning Bolt glows while Lightning Bolt is instant. /pt spell <spell> shows a spell's cast time.", true)
+  para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
   R:Section("Commands")
   para("/pt (or /proc, /procthis): this window.  /pt test: every rule's glow for 3 seconds.  " ..
