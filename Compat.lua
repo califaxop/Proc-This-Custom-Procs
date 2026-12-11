@@ -31,6 +31,8 @@ local FORMS = {
   { "UnitGUID", "UnitGUID" },
   { "UnitName", "UnitName" },
   { "Dead", "UnitIsDeadOrGhost" },
+  { "CanAttack", "UnitCanAttack" },   -- (2.7.0: an enemy target)
+  { "IsFriend", "UnitIsFriend" },     -- (2.7.0: a friendly target)
   { "FullControl", "HasFullControl" },
   { "InCombat", "UnitAffectingCombat" },
   { "Health", "UnitHealth" },

@@ -431,6 +431,47 @@ def _():
     assert(a.kind == "usable" and a.name == "Flame Shock" and a.mode == "missing")
     """
 
+@test("target reaction (2.7.0): Friendly target / Enemy target rows hold only on that target; hidden -> can't tell; editor + sharing")
+def _():
+    """
+    wipe(NS.db.rules)
+    MOCK.target = "Creature-1"; MOCK.reaction = "enemy"
+    UnitHealth = function() return 30 end; UnitHealthMax = function() return 100 end
+    local row = { kind = "health", unit = "target", reaction = "friend", op = "lt", pct = 50, group = 1 }
+    local r = MOCK.Rule({ spell = "Lightning Bolt", auras = { row } })
+    local st, why = Eval(r); assert(st == R.FALSE and why == "your target isn't friendly", tostring(why))
+    MOCK.reaction = "friend"
+    assert(Eval(r) == R.TRUE, "friendly, at 30%")
+    row.reaction = "enemy"
+    st, why = Eval(r); assert(st == R.FALSE and why == "your target isn't an enemy", tostring(why))
+    MOCK.reaction = nil
+    st = Eval(r); assert(st == R.FALSE, "neither: a neutral you can't attack")
+    row.reaction = nil
+    assert(Eval(r) == R.TRUE, "plain Target: any target")
+    -- a debuff row: missing on an enemy target, and not on a friendly one
+    local d = { kind = "debuff", unit = "target", reaction = "enemy", name = "Flame Shock", mode = "missing", mine = true, group = 1 }
+    r.auras = { d }
+    MOCK.reaction = "enemy"
+    assert(Eval(r) == R.TRUE, "missing on the enemy")
+    MOCK.reaction = "friend"
+    st, why = Eval(r); assert(st == R.FALSE and why == "your target isn't an enemy", tostring(why))
+    MOCK.reaction = MOCK.Secret(true)
+    st = Eval(r); assert(st == R.UNKNOWN, "hidden: can't tell")
+    MOCK.reaction = "enemy"; MOCK.target = nil
+    st, why = Eval(r); assert(st == R.FALSE and why == "no target")
+    MOCK.target = "Creature-1"
+    -- the editor shows it; sharing keeps it (and drops a bad one)
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    NS.OpenOptions(); NS.OpenRuleEditor(r)
+    assert(_G.ProcThisRuleEditor._shown); _G.ProcThisRuleEditor:Hide()
+    local back = assert(NS.Share.Import(NS.Share.Export(NS.db.rules)))
+    assert(back[1].auras[1].reaction == "enemy" and back[1].auras[1].unit == "target")
+    d.reaction = "bogus"
+    back = NS.Share.Import(NS.Share.Export(NS.db.rules))
+    assert(not back or not back[1] or back[1].auras[1] == nil or back[1].auras[1].reaction == nil, "a bad one isn't kept")
+    MOCK.reaction = nil
+    """
+
 @test("several rules for one spell: both GATED -> both count (1.16.0: only the first); TRUE wins")
 def _():
     """

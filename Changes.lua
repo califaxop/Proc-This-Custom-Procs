@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
+  { "2.7.0", {
+    "We've added Friendly target and Enemy target (click Target in a condition): the row holds only while your target is friendly, or one you can attack. For example, Holy Shock glows while a friendly target is below 50% health.",
+  } },
   { "2.6.0", {
     "We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.",
   } },

@@ -435,7 +435,17 @@ G.SOURCE = SOURCE
 
 -- One condition row: status, why, gates (see Result.lua). A health row in combat is GATED (the
 -- game decides).
+local REACTION_ROWS = { buff = true, debuff = true, health = true, mana = true } -- (the rows with a Who)
 function G.CheckAura(rule, a)
+  -- (2.7.0) a Friendly target / Enemy target row: your target must be that first
+  if a.unit == "target" and REACTION_ROWS[a.kind] and S.REACTION_WORDS[a.reaction] then
+    local re, why = S.TargetReaction()
+    if not re then
+      if why == "none" then return R.FALSE, "no target" end
+      return R.UNKNOWN, "can't tell if your target is friendly or an enemy"
+    end
+    if re ~= a.reaction then return R.FALSE, "your target isn't " .. S.REACTION_WORDS[a.reaction] end
+  end
   if a.kind == "health" or a.kind == "mana" then
     local what = a.kind
     local unit = (a.unit == "target") and "target" or "player"
@@ -853,6 +863,7 @@ function G.Init()
     pcall(ev.RegisterUnitEvent, ev, e, "player")
   end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player", "target")
+  pcall(ev.RegisterUnitEvent, ev, "UNIT_FACTION", "target") -- (2.7.0: friendly / enemy can change: a duel, mind control)
   -- health rows (outside combat: read; in combat: the game re-applies the curve when we update)
   pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "player", "target")
   pcall(ev.RegisterUnitEvent, ev, "UNIT_MAXHEALTH", "player", "target")

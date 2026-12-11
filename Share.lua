@@ -138,7 +138,7 @@ local function In(set) return function(v) return set[v] == true end end
 
 local AURA_FIELDS = {
   name = Text(200), usedBy = Text(200),
-  unit = In(OneOf("player", "target")),
+  unit = In(OneOf("player", "target")), reaction = In(OneOf("friend", "enemy")),
   kind = In(OneOf("buff", "debuff", "instant", "usable", "health", "mana", "combo", "rage", "energy", "rule")),
   mode = In(OneOf("present", "missing")),
   op = In(OneOf("gt", "ge", "lt", "le", "eq")),

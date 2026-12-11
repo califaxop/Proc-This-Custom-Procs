@@ -132,6 +132,11 @@ UnitClass = function() return "Shaman", "SHAMAN" end
 UnitAffectingCombat = function() return MOCK.inCombat end
 HasFullControl = function() return MOCK.control end
 UnitIsDeadOrGhost = function() return false end
+-- MOCK.reaction: "enemy" | "friend" | nil (neither); a MOCK.Secret hides both answers
+UnitCanAttack = function(_, u) if u ~= "target" then return false end
+  if type(MOCK.reaction) == "table" then return MOCK.reaction end return MOCK.reaction == "enemy" end
+UnitIsFriend = function(_, u) if u ~= "target" then return true end
+  if type(MOCK.reaction) == "table" then return MOCK.reaction end return MOCK.reaction == "friend" end
 InCombatLockdown = function() return MOCK.inCombat end
 GetTime = function() return MOCK.now end
 

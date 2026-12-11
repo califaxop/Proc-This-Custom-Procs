@@ -14,7 +14,9 @@ function ns.Print(...) print("|cffffd200Proc This!:|r", ...) end
 --                 kind = "buff" | "debuff" | "instant" (the named spell is instant cast right now;
 --                 mode "present" = is, "missing" = isn't) | "usable" (2.6.0: the named spell is
 --                 castable and off cooldown; "missing" = not usable), mode = "present" | "missing",
---                 mine = true (target auras: only yours), and for your debuffs on a target, the backup
+--                 mine = true (target auras: only yours), reaction = nil | "friend" | "enemy" (2.7.0:
+--                 target rows only: your target must also be friendly / one you can attack),
+--                 and for your debuffs on a target, the backup
 --                 used in combat when it isn't in the Cooldown Manager: dur (s it lasts, 0 = auto),
 --                 charges / usedBy (used up after that many casts of those spells; 0 = not used up) }
 --   melee       you're being attacked in melee (hit / dodged / parried / blocked recently)

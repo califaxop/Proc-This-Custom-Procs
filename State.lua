@@ -323,6 +323,20 @@ end
 -- out of combat the game answers directly again: old estimates can go
 function S.OnCombatEnd() wipe(dots) end
 
+-- (2.7.0) Your target: "enemy" (you can attack it), "friend" (friendly), "other" (neither: a
+-- neutral NPC you can't attack...), or nil and why ("none": no target; "hidden": the game hides it).
+function S.TargetReaction()
+  if not UnitExists("target") then return nil, "none" end
+  local ok, atk = API.Call("CanAttack", "player", "target")
+  if ok == nil then return nil, "hidden" end
+  if not ok or ns.isSecret(atk) then return nil, "hidden" end
+  if atk then return "enemy" end
+  local ok2, fr = API.Call("IsFriend", "player", "target")
+  if not ok2 or ns.isSecret(fr) then return nil, "hidden" end
+  return fr and "friend" or "other"
+end
+S.REACTION_WORDS = { friend = "friendly", enemy = "an enemy" }
+
 ---------------------------------------------------------------------------
 -- One aura condition of a rule (see ns.NEW_AURA): on you or your target, a buff or a debuff.
 ---------------------------------------------------------------------------

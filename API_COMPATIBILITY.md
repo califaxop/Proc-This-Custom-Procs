@@ -47,6 +47,7 @@ test or read it. `issecretvalue(v)` says whether it is.
 |---|---|---|---|---|
 | `UnitName(unit)` | → name, realm | can be hidden | compared with a cast's target name | Docs |
 | `UnitGUID(unit)` | → GUID or nil | unit identity restricted (PvP tokens) | keys your debuff casts per target; hidden → only the current target | Docs |
+| `UnitCanAttack("player", "target")`, `UnitIsFriend("player", "target")` | → bool | not marked | Enemy target (you can attack it) / Friendly target rows; hidden → "can't tell" | Docs |
 | `HasFullControl()` | → bool | not marked | "Control": hidden → a gate | Docs |
 | `UnitAffectingCombat(unit)` | → bool | not marked | "In combat": hidden → a gate | Docs |
 | `UnitHealth`, `UnitHealthMax`, `UnitHealthPercent(unit, usePredicted, curve)` | — | health hidden in combat | health rows: readable, else a step curve as a gate | In use |
