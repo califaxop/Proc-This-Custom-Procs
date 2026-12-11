@@ -437,7 +437,7 @@ G.SOURCE = SOURCE
 -- game decides).
 local REACTION_ROWS = { buff = true, debuff = true, health = true, mana = true } -- (the rows with a Who)
 function G.CheckAura(rule, a)
-  -- (2.7.0) a Friendly target / Enemy target row: your target must be that first
+  -- (2.7.0) a Friendly Target / Enemy Target row: your target must be that first
   if a.unit == "target" and REACTION_ROWS[a.kind] and S.REACTION_WORDS[a.reaction] then
     local re, why = S.TargetReaction()
     if not re then

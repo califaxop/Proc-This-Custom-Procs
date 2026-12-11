@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
   { "2.7.0", {
-    "We've added Friendly target and Enemy target (click Target in a condition): the row holds only while your target is friendly, or one you can attack. For example, Holy Shock glows while a friendly target is below 50% health.",
+    "We've added Friendly Target and Enemy Target (click Any Target in a condition): the row holds only while your target is friendly, or one you can attack. Target is now called Any Target (friendly or enemy); your rules don't change. For example, Holy Shock glows while a friendly target is below 50% health.",
   } },
   { "2.6.0", {
     "We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.",

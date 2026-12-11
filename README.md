@@ -54,7 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
-- **2.7.0:** We've added Friendly target and Enemy target (click Target in a condition): the row holds only while your target is friendly, or one you can attack. For example, Holy Shock glows while a friendly target is below 50% health.
+- **2.7.0:** We've added Friendly Target and Enemy Target (click Any Target in a condition): the row holds only while your target is friendly, or one you can attack. Target is now called Any Target (friendly or enemy); your rules don't change. For example, Holy Shock glows while a friendly target is below 50% health.
 - **2.6.0:** We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.
 - **2.5.0:** New: hide a buff or debuff's icon or bar in the Cooldown Manager while it stays tracked (Settings > Cooldown Manager > Hide icons and bars, or `/pt hide`), such as Flame Shock you already see on your target frame and nameplates. Your rules still see it in combat. Also new: Center CDM Tracked Buffs, so the Tracked Buffs row grows from its middle.
 - **2.4.2:** We've added Max rank to a rule's Rank: it glows your highest rank of the spell, and follows on its own when you learn a new one.

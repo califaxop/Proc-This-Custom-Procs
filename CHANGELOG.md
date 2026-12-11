@@ -2,8 +2,8 @@
 
 ## 2.7.0
 
-- New: Friendly target and Enemy target. Click a condition's Target to switch: Self, Target,
-  Friendly target, Enemy target. The row then also needs your target to be friendly (UnitIsFriend)
+- New: Friendly Target and Enemy Target. Click a condition's Who to switch: Self, Any Target,
+  Friendly Target, Enemy Target. Target is now called Any Target (saved rules don't change). The row then also needs your target to be friendly (UnitIsFriend)
   or one you can attack (UnitCanAttack); a neutral you can't attack is neither. For buff, debuff,
   health and mana rows; rechecked when your target changes sides (UNIT_FACTION).
 

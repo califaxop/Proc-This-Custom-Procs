@@ -95,15 +95,15 @@ local CHECKS = {
   { "combat",  "Only in combat" },
   { "proc",    "The game flags it as a proc" },
 }
--- (2.7.0: Friendly target / Enemy target: a target row that also needs your target to be that;
+-- (2.7.0: Any Target (was Target), Friendly Target / Enemy Target: a target row that also needs your target to be that;
 -- saved as unit = "target", reaction = "friend" / "enemy")
-local UNITS = { { "player", "Self" }, { "target", "Target" }, { "friend", "Friendly target" }, { "enemy", "Enemy target" } }
+local UNITS = { { "player", "Self" }, { "target", "Any Target" }, { "friend", "Friendly Target" }, { "enemy", "Enemy Target" } }
 local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
   { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" } }
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
 local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
--- every condition reads [Kind] [Who] [What] [State]: [Debuff] [Target] [Stormstrike] [Active],
+-- every condition reads [Kind] [Who] [What] [State]: [Debuff] [Any Target] [Stormstrike] [Active],
 -- [Rule] [Lightning Bolt] [Inactive], [Instant Cast] [Lightning Bolt] [Active], [Health] [Self] [Below] [40] %
 local IMODES = { { "present", "Active" }, { "missing", "Inactive" } }
 local UMODES = { { "present", "Usable" }, { "missing", "Not usable" } } -- (2.6.0: [Spell] [Flame Shock] [Not usable])
@@ -267,7 +267,7 @@ local function BuildEditor(p)
         local a = A(); if not a then return end
         if v == "friend" or v == "enemy" then a.unit, a.reaction = "target", v else a.unit, a.reaction = v, nil end
       end }, refresh,
-      "On you (Self) or on your target. Friendly target / Enemy target: on your target, and only while it's friendly / one you can attack. Click to switch; right-click to go back.")
+      "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to switch; right-click to go back.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
       "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), or Rule (another of your rules is active, or isn't). Click to switch; right-click to go back.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
@@ -909,11 +909,11 @@ local function PageHelp(p, R)
     cdm:SetText(on and "|cff60ff60Cooldown Manager: on|r" or "|cffff6060Cooldown Manager: off. Turn it on in Options > Gameplay Enhancements.|r")
   end })
   R:Section("Conditions")
-  para("Every condition reads the same way, left to right: what kind, on whom, what, and its state. [Debuff] [Target] [Stormstrike] [Active]: glows while your Stormstrike debuff is on your target. [Rule] [Lightning Bolt] [Inactive]: while your Lightning Bolt rule isn't active. Click any part to switch it.", true)
+  para("Every condition reads the same way, left to right: what kind, on whom, what, and its state. [Debuff] [Any Target] [Stormstrike] [Active]: glows while your Stormstrike debuff is on your target. [Rule] [Lightning Bolt] [Inactive]: while your Lightning Bolt rule isn't active. Click any part to switch it.", true)
   para("Groups: each group needs all of its rows, or any one of them (its switch). Groups are joined by AND (every group) or OR (any group). " ..
     "Example: Group 1 (Any of these): Buff X, Buff Y  AND  Group 2 (All of these): Debuff Z, Debuff Y.", true)
   para("Rule rows: another of your rules is active (its conditions are met right now) or isn't. Example: Earth Shock glows while your Flame Shock rule is inactive. A rule can't depend on itself, and rules that depend on each other in a loop never glow.", true)
-  para("Who: Self, Target, Friendly target or Enemy target. Friendly target and Enemy target are your target, and the row holds only while it's friendly / one you can attack: Holy Shock's [Health] [Friendly target] [<] [50] %, or [Debuff] [Enemy target] [Sunder Armor] [Inactive].", true)
+  para("Who: Self, Any Target, Friendly Target or Enemy Target. Any Target is your target, friendly or enemy; Friendly Target and Enemy Target hold only while it's friendly / one you can attack: Holy Shock's [Health] [Friendly Target] [<] [50] %, or [Debuff] [Enemy Target] [Sunder Armor] [Inactive].", true)
   para("Health and Mana rows: yours or your target's, compared with a %: > (more than), >= (at least), < (less than), <= (at most) or = (exactly). Example: Healing Wave glows while your target's health is < 40%; Evocation while your mana is < 20%. When the game hides the value (health in combat, your mana always), the game itself checks it against your % and switches the glow: Proc This! never sees the number. A dead target, or one without mana, never counts.", true)
   para("Combo Points, Rage and Energy rows: yours, compared with an amount the same way. Example: Eviscerate glows while your combo points are >= 5, or = 3; Sinister Strike while your energy is >= 45. Combo points are always readable; when the game hides rage or energy (in combat), the game itself checks them.", true)
   para("Instant Cast rows: the spell is instant cast right now, from its cast time (readable in combat). Covers Maelstrom Weapon at 5 stacks, Nature's Swiftness, Presence of Mind, Shadow Trance and the like. Example: Lightning Bolt glows while Lightning Bolt is instant. /pt spell <spell> shows a spell's cast time.", true)
