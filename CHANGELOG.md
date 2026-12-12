@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1
+
+- We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
+
 ## 2.7.0
 
 - New: Friendly Target and Enemy Target. Click a condition's Who to switch: Self, Any Target,
