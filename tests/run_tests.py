@@ -1288,87 +1288,73 @@ def _():
     assert(x(items[1]) == -21 and x(items[3]) == 21, "two around the middle, the faded one left out (" .. tostring(x(items[1])) .. ")")
     """
 
-@center_test("cdm center (2.7.2): FlareUI's Growth set to Default at login; packed mid-session, Proc This! leaves the row and says hidden buffs leave a gap")
+@center_test("cdm center (2.7.2): FlareUI's Cooldown Manager on: Proc This!'s centring off by itself (choice kept, FlareUI untouched), said once")
 def _():
     """
     local said = {}
     local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
-    local grow = { buffs = "CENTER", bars = "START" }
-    local refreshed = 0
-    FlareUI = { CooldownManager = { Enabled = function() return true end, Refresh = function() refreshed = refreshed + 1 end },
-                db = { profile = { cooldownmanager = { grow = grow } } } }
-    NS.Hide.flareNoted = nil
-    assert(NS.db.cdmCenter == false)
-    NS.Hide.Hook()
-    assert(grow.buffs == "blizzard" and grow.bars == "START", "Tracked Buffs' Growth to Default, the bars' left alone")
-    assert(NS.db.cdmCenter == true, "From the Middle there: Proc This!'s centring on")
-    assert(refreshed == 1, "FlareUI asked to lay out again")
-    assert(#said == 1 and said[1]:find("Growth to Default", 1, true), "said: " .. tostring(said[1]))
-    assert(items[1].points[1] and items[1].points[1][4] == -21, "centred by Proc This!")
-    -- already Default: nothing changed or said
-    NS.Hide.Hook(); assert(#said == 1 and refreshed == 1)
-    -- set back to From the Middle in Edit Mode: Proc This! stands aside, and says hidden buffs leave a gap
-    grow.buffs = "CENTER"; for _, f in ipairs(items) do f.points = {} end
-    NS.Hide.Set(945, "Lightning Shield", true)
-    for _, f in ipairs(items) do assert(#f.points == 0, "not moved while FlareUI packs") end
-    assert(#said == 2 and said[2]:find("next login", 1, true), "gap note: " .. tostring(said[2]))
-    NS.Hide.Set(945, "Lightning Shield", false); NS.Hide.Set(945, "Lightning Shield", true)
-    assert(#said == 2, "once a session")
-    -- FlareUI's Cooldown Manager off: its Growth untouched, Proc This! centres
-    FlareUI.CooldownManager.Enabled = function() return false end
-    NS.Hide.Hook(); assert(grow.buffs == "CENTER", "untouched with FlareUI's module off")
-    NS.Hide.CenterIcons(icons)
-    assert(items[3].points[1] and items[3].points[1][4] == 0, "FlareUI's module off: centred (Lightning Shield hidden)")
-    FlareUI = nil; NS.Print = p0
-    """
-
-@center_test("cdm center (2.7.2): Start/End Growth in FlareUI: set to Default, Proc This!'s centring left as it was")
-def _():
-    """
-    local p0 = NS.Print; NS.Print = function() end
-    local grow = { buffs = "START" }
+    local grow = { buffs = "CENTER" }
     FlareUI = { CooldownManager = { Enabled = function() return true end }, db = { profile = { cooldownmanager = { grow = grow } } } }
+    NS.Hide.hideNoted = nil; NS.db.otherCdmNoted = nil; NS.db.cdmHidden = {}
+    NS.db.cdmCenter = true
     NS.Hide.Hook()
-    assert(grow.buffs == "blizzard" and NS.db.cdmCenter == false, "Default; centring still off")
-    for _, f in ipairs(items) do assert(#f.points == 0, "not moved") end
+    assert(NS.Hide.CenterOwner() == "FlareUI")
+    for _, f in ipairs(items) do assert(#f.points == 0, "not moved while FlareUI's is on") end
+    assert(NS.db.cdmCenter == true and grow.buffs == "CENTER", "the choice kept; FlareUI's Growth untouched")
+    assert(#said == 1 and said[1]:find("FlareUI's Cooldown Manager lays out", 1, true) and not said[1]:find("gap", 1, true), "said: " .. tostring(said[1]))
+    -- Growth set to Blizzard there: still FlareUI's to lay out
+    grow.buffs = "blizzard"; NS.Hide.CenterIcons(icons)
+    for _, f in ipairs(items) do assert(#f.points == 0, "not moved with Blizzard Growth either") end
+    -- a buff hidden: the gap noted once a session; nothing at the next login
+    NS.Hide.Set(945, "Lightning Shield", true)
+    assert(#said == 2 and said[2]:find("take a slot", 1, true), "gap: " .. tostring(said[2]))
+    NS.Hide.Set(945, "Lightning Shield", false); NS.Hide.Set(945, "Lightning Shield", true)
+    NS.Hide.hideNoted = nil; NS.Hide.Hook()
+    assert(#said == 2, "once (account-wide note); hidden note only on hiding")
+    -- FlareUI's Cooldown Manager off: Proc This! centres again
+    FlareUI.CooldownManager.Enabled = function() return false end
+    assert(NS.Hide.CenterOwner() == nil)
+    NS.Hide.CenterIcons(icons)
+    assert(items[3].points[1] and items[3].points[1][4] == -21, "centred: Flame Shock and Stormstrike (Lightning Shield hidden)")
     FlareUI = nil; NS.Print = p0
     """
 
-@center_test("cdm center (2.7.2): EllesmereUI's Cooldown Manager bars hold the icons: Proc This! asks once, otherwise neither moves nor fades them")
+@center_test("cdm center (2.7.2): no FlareUI or EllesmereUI, centring off: nothing said")
 def _():
     """
-    local said, shown, reloads = {}, {}, 0
+    local said = 0
+    local p0 = NS.Print; NS.Print = function() said = said + 1 end
+    NS.db.otherCdmNoted = nil; NS.db.cdmHidden = {}
+    FlareUI = { CooldownManager = { Enabled = function() return true end }, db = { profile = { cooldownmanager = {} } } }
+    NS.Hide.Hook()
+    assert(said == 0, "centring off, nothing hidden: nothing to say")
+    FlareUI = nil
+    NS.Hide.Hook(); assert(said == 0)
+    NS.Print = p0
+    """
+
+@center_test("cdm center (2.7.2): EllesmereUI's Cooldown Manager on: Proc This! neither moves nor fades its icons; its setting untouched")
+def _():
+    """
+    local said = {}
     local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
-    StaticPopupDialogs = {}; StaticPopup_Show = function(k) shown[#shown + 1] = k end
-    ReloadUI = function() reloads = reloads + 1 end
     local bars = { enabled = true }
     local cdm = { db = { profile = { cdmBars = bars } } }
     EllesmereUI = { Lite = { GetAddon = function(name) if name == "EllesmereUICooldownManager" then return cdm end end } }
-    NS.Hide.euiNoted = nil; NS.db.euiCdmAsked = nil
+    NS.Hide.hideNoted = nil; NS.db.otherCdmNoted = nil
     NS.db.cdmCenter = true
-    NS.Hide.Hook()
-    assert(#shown == 1 and shown[1] == "PROCTHIS_EUI_CDM", "asked at login")
-    local d = StaticPopupDialogs.PROCTHIS_EUI_CDM
-    assert(d.text:find("Turn off EllesmereUI's Cooldown Manager", 1, true) and not d.text:find("|", 1, true), "the question")
-    assert(#said == 0, "no chat note with the question")
-    assert(bars.enabled == true and reloads == 0, "nothing changed before an answer")
-    -- Keep It: not asked again at the next login; the chat note instead
     NS.Hide.Set(945, "Lightning Shield", true)
     NS.Hide.Hook()
-    assert(#shown == 1, "asked once")
+    assert(NS.Hide.CenterOwner() == "EllesmereUI")
     for _, f in ipairs(items) do assert(#f.points == 0, "not moved") end
     for _, f in ipairs(items) do assert(f:GetAlpha() == 1, "not faded") end
-    assert(#said == 1 and said[1]:find("hide them in EllesmereUI", 1, true), "note: " .. tostring(said[1]))
-    NS.Hide.Apply(); assert(#said == 1, "once a session")
-    -- turning Center CDM Tracked Buffs on asks again; Turn Off and Reload
-    assert(NS.Hide.EuiAsk(true) and #shown == 2, "asked again")
-    NS.db.cdmCenter = false
-    d.OnAccept()
-    assert(bars.enabled == false and reloads == 1 and NS.db.cdmCenter == true, "turned off, centring on, reloaded")
-    assert(NS.Hide.EuiAsk(true) == false, "not asked while it's off")
-    NS.Hide.CenterIcons(icons)
-    assert(items[3].points[1] and items[3].points[1][4] == 0, "Proc This! centres with EllesmereUI's off")
-    EllesmereUI, StaticPopupDialogs, StaticPopup_Show, ReloadUI = nil, nil, nil, nil; NS.Print = p0
+    assert(bars.enabled == true and NS.db.cdmCenter == true, "its setting and the choice kept")
+    assert(#said == 1 and said[1]:find("hide them in its Cooldown Manager settings", 1, true), "said once: " .. tostring(said[1]))
+    NS.Hide.Apply(); NS.Hide.Hook(); assert(#said == 1, "once")
+    -- its Cooldown Manager off: Proc This!'s again
+    bars.enabled = false; NS.Hide.CenterIcons(icons)
+    assert(items[3].points[1] and items[3].points[1][4] == 0, "centred with EllesmereUI's off")
+    EllesmereUI = nil; NS.Print = p0
     """
 
 print(f"\n{count - len(failures)}/{count} passed")

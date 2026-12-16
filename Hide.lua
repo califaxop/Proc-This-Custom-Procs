@@ -52,43 +52,19 @@ local centering = false
 local function Num(v) if ns.Readable(v) and type(v) == "number" then return v end end
 local function Bool(v) if ns.Readable(v) and type(v) == "boolean" then return v end end
 
--- (2.7.2) FlareUI's Cooldown Manager packs the Tracked Buffs itself (its Growth, in the viewer's Edit Mode
--- dialog: From the Middle by default): two addons placing the same icons moved them back and forth.
--- Then Proc This! leaves the row to FlareUI. FlareUI packs every icon the Cooldown Manager shows,
--- so a buff hidden here (faded, still shown) gets a slot there: an empty gap when it comes up.
-function H.FlarePacks()
+-- (2.7.2) Another UI's Cooldown Manager with its own growth for the Tracked Buffs: FlareUI's (its
+-- Growth, in the viewer's Edit Mode dialog) or EllesmereUI's (its CDM Bars, on by default, which take
+-- the icons onto its own bars). Two addons placing the same icons moved them back and forth, so
+-- while one is on, Proc This!'s Center CDM Tracked Buffs is off (the saved choice is kept, for when
+-- it's off again). Nothing of theirs is changed.
+function H.FlareOn()
   local F = _G.FlareUI
   local CM = type(F) == "table" and F.CooldownManager
   if not (type(CM) == "table" and type(CM.Enabled) == "function") then return false end
-  local okE, on = pcall(CM.Enabled)
-  if not (okE and on) then return false end
-  local db = type(F.db) == "table" and type(F.db.profile) == "table" and F.db.profile.cooldownmanager
-  local grow = type(db) == "table" and type(db.grow) == "table" and db.grow.buffs
-  return grow ~= nil and grow ~= "blizzard"
+  local ok, on = pcall(CM.Enabled)
+  return ok and on == true or false
 end
 
--- (2.7.2) At login, with FlareUI's Cooldown Manager on, Proc This! sets its Tracked Buffs Growth to
--- Blizzard (Default), so Proc This! places that row and buffs hidden here leave no gap. From the
--- Middle (FlareUI's default) becomes Proc This!'s Center CDM Tracked Buffs, so the row stays centred.
--- Set back in Edit Mode, FlareUI's packing holds for the session (Proc This! stands aside).
-function H.FlareDefault()
-  if not H.FlarePacks() then return false end
-  local F = _G.FlareUI
-  local grow = F.db.profile.cooldownmanager.grow
-  local was = grow.buffs
-  grow.buffs = "blizzard"
-  if (was == "CENTER" or was == "CENTER_UP") and ns.db then ns.db.cdmCenter = true end
-  local CM = F.CooldownManager
-  if type(CM.Refresh) == "function" then pcall(CM.Refresh, CM) end
-  ns.Print("set FlareUI's Tracked Buffs Growth to Default, so Proc This! "
-    .. ((ns.db and ns.db.cdmCenter) and "centres them" or "places them") .. " and hidden buffs leave no gap.")
-  return true
-end
-
--- (2.7.2) EllesmereUI's Cooldown Manager (its CDM Bars, on by default) takes the Cooldown Manager's
--- icons onto its own bars and sets their places and alpha itself each time it lays them out: moving
--- or fading them here fought it. Then Proc This! leaves them alone (EllesmereUI's bar settings say
--- how they grow and which show); its rules still read the Cooldown Manager as before.
 local function EuiBars()
   local E = _G.EllesmereUI
   local lite = type(E) == "table" and type(E.Lite) == "table" and E.Lite.GetAddon
@@ -97,79 +73,51 @@ local function EuiBars()
   local p = ok and type(cdm) == "table" and type(cdm.db) == "table" and cdm.db.profile
   return type(p) == "table" and type(p.cdmBars) == "table" and p.cdmBars or nil
 end
+-- EllesmereUI's bars also set the icons' alpha themselves: Proc This! doesn't fade them there either
 function H.EuiOwns()
   local bars = EuiBars()
   return bars and bars.enabled == true or false
 end
 
--- (2.7.2) With EllesmereUI's Cooldown Manager on, Proc This! asks once (account-wide, and again
--- when Center CDM Tracked Buffs is turned on) whether to turn it off, so Blizzard's Cooldown
--- Manager comes back and Proc This! centres its Tracked Buffs and hides buffs there. Nothing
--- changes unless the player says yes; then EllesmereUI's setting is turned off and the UI reloads
--- (EllesmereUI puts Blizzard's Cooldown Manager back itself when that setting is off).
-function H.EuiTurnOff()
-  local bars = EuiBars()
-  if not (bars and bars.enabled) then return false end
-  bars.enabled = false
-  if ns.db then ns.db.cdmCenter = true end
-  if type(ReloadUI) == "function" then ReloadUI() end
-  return true
+-- who lays out the Tracked Buffs instead of Proc This!'s centring (nil: Proc This! may)
+function H.CenterOwner()
+  if H.EuiOwns() then return "EllesmereUI" end
+  if H.FlareOn() then return "FlareUI" end
 end
 
-function H.EuiAsk(again)
-  if not (ns.db and H.EuiOwns()) then return false end
-  if ns.db.euiCdmAsked and not again then return false end
-  if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return false end
-  ns.db.euiCdmAsked = true
-  StaticPopupDialogs.PROCTHIS_EUI_CDM = StaticPopupDialogs.PROCTHIS_EUI_CDM or {
-    text = "Proc This!\n\nEllesmereUI's Cooldown Manager lays out your Tracked Buffs on its own bars, "
-      .. "so Proc This! can't center them or hide buffs in them.\n\n"
-      .. "Turn off EllesmereUI's Cooldown Manager? Its Cooldowns and Utility bars go too, Blizzard's "
-      .. "Cooldown Manager comes back, and the UI reloads. You can turn it on again in EllesmereUI's settings.",
-    button1 = "Turn Off and Reload", button2 = "Keep It",
-    OnAccept = function() H.EuiTurnOff() end,
-    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+local function AnyHidden()
+  for _ in pairs(ns.db and ns.db.cdmHidden or {}) do return true end
+  return false
+end
+
+-- Said once (account-wide, for each UI) when centring is on or buffs are hidden; the hidden-buff
+-- part again once a session when a buff is hidden with that UI on.
+local function OtherUINote(hiding)
+  local owner = H.CenterOwner()
+  if not (owner and ns.db) then return end
+  local hidden = {
+    FlareUI = "buffs hidden in Proc This! still take a slot in FlareUI's Tracked Buffs row (a gap when one comes up)",
+    EllesmereUI = "buffs hidden in Proc This! aren't hidden on EllesmereUI's bars: hide them in its Cooldown Manager settings",
   }
-  StaticPopup_Show("PROCTHIS_EUI_CDM")
-  return true
-end
-
-local function EuiNote()
-  if H.euiNoted or not H.EuiOwns() then return end
-  local any = false
-  for _ in pairs(ns.db and ns.db.cdmHidden or {}) do any = true; break end
-  if not (any or (ns.db and ns.db.cdmCenter)) then return end
-  H.euiNoted = true
-  ns.Print("EllesmereUI's Cooldown Manager lays out the Tracked Buffs on its own bars: Proc This! leaves them to it"
-    .. (any and " (buffs hidden in Proc This! aren't hidden there: hide them in EllesmereUI's Cooldown Manager settings)" or "")
-    .. ". Your rules still see every tracked buff.")
-end
-H.EuiNote = EuiNote
-
--- once a session: FlareUI packs the row and buffs are hidden here, so they leave gaps there
-local function FlareNote()
-  EuiNote()
-  if H.flareNoted or not H.FlarePacks() then return end
-  local any = false
-  for _ in pairs(ns.db and ns.db.cdmHidden or {}) do any = true; break end
-  if not (any or (ns.db and ns.db.cdmCenter)) then return end
-  H.flareNoted = true
-  if any then
-    ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs, and it leaves a slot for buffs hidden here: "
-      .. "the icons move around an empty gap when one comes up. Proc This! sets Growth back to Default at your next login "
-      .. "(or set it in Edit Mode now).")
-  else
-    ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs: Proc This!'s Center CDM Tracked Buffs leaves the row to it.")
+  ns.db.otherCdmNoted = ns.db.otherCdmNoted or {}
+  if not ns.db.otherCdmNoted[owner] and (ns.db.cdmCenter or AnyHidden()) then
+    ns.db.otherCdmNoted[owner] = true
+    H.hideNoted = H.hideNoted or AnyHidden()
+    ns.Print(owner .. "'s Cooldown Manager lays out the Tracked Buffs, so Proc This!'s Center CDM Tracked Buffs is off "
+      .. "while it's on (your choice is kept)" .. (AnyHidden() and "; " .. hidden[owner] or "") .. ".")
+  elseif hiding and not H.hideNoted then
+    H.hideNoted = true
+    ns.Print(owner .. "'s Cooldown Manager is on: " .. hidden[owner] .. ".")
   end
 end
-H.FlareNote = FlareNote
+H.OtherUINote = OtherUINote
 
 -- the icons showing, side by side around the row's middle (in the Cooldown Manager's order).
 -- (2.7.2) Not an icon faded out (another addon's, or a frame reused before its fade comes off), and
--- nothing while FlareUI packs the row or EllesmereUI's bars hold the icons.
+-- nothing while another UI's Cooldown Manager lays out the row (H.CenterOwner).
 local function CenterIcons(viewer)
   if centering or not (ns.db and ns.db.cdmCenter) then return end
-  if H.FlarePacks() or H.EuiOwns() then return end
+  if H.CenterOwner() then return end
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
   local box = viewer.GetItemContainerFrame and viewer:GetItemContainerFrame() or viewer
@@ -245,10 +193,8 @@ function H.Hook()
       end
     end
   end
-  Try(H.FlareDefault)
   H.Apply()
-  local ok, asked = pcall(H.EuiAsk)
-  if not (ok and asked) then Try(FlareNote) end
+  Try(OtherUINote)
 end
 
 -- what the Cooldown Manager tracks as buffs and bars now (and anything hidden that isn't), by name:
@@ -286,7 +232,7 @@ function H.Set(cid, name, hide)
   ns.db.cdmHidden = ns.db.cdmHidden or {}
   ns.db.cdmHidden[cid] = hide and (name or true) or nil
   H.Apply() -- (centred: the row closes up around the middle)
-  if hide then Try(FlareNote) end
+  if hide then Try(OtherUINote, true) end
   if H.onChange then pcall(H.onChange) end
 end
 

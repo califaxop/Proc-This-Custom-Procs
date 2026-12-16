@@ -835,12 +835,23 @@ local function PageSettings(_, R)
   R:Section("Cooldown Manager")
   R:Check("Check it at login", { function() return not ns.db.cdmCheck.chat end, function(v) ns.db.cdmCheck.chat = not v end }, Changed,
     "At login, when the Cooldown Manager is off or doesn't track a buff or debuff your rules watch, a window says what to do (nothing when all is set). Off: a chat line instead. /pt check shows it any time.")
-  R:Check("Center CDM Tracked Buffs", { function() return ns.db.cdmCenter end, function(v)
+  local center = R:Check("Center CDM Tracked Buffs", { function() return ns.db.cdmCenter end, function(v)
     ns.db.cdmCenter = v
-    if v then ns.Hide.Apply(); if not ns.Hide.EuiAsk(true) then ns.Hide.FlareNote() end
+    if v then ns.Hide.Apply()
     else ns.Print("buff icons centred: off. /reload puts them back in the Cooldown Manager's own places.") end
-  end }, Changed,
-    "Cooldown Manager's Tracked Buffs grow from the center. With FlareUI's Cooldown Manager: Proc This! sets its Tracked Buffs Growth (Edit Mode) to Default at login, so this one places the row and icons hidden here leave no gap. With EllesmereUI's Cooldown Manager on: Proc This! asks whether to turn it off (its bars place the icons while it's on).")
+  end }, Changed, function()
+    local owner = ns.Hide.CenterOwner()
+    return "Cooldown Manager's Tracked Buffs grow from the center; buffs hidden here leave no gap."
+      .. (owner and ("\n\nOff while " .. owner .. "'s Cooldown Manager is on: it lays out this row itself. Your choice is kept for when it's off.")
+        or "\n\nOff by itself while FlareUI's or EllesmereUI's Cooldown Manager is on (they lay out this row themselves).")
+  end)
+  local centerNote = UI.Note(center:GetParent(), "")
+  centerNote:SetPoint("LEFT", center, "RIGHT", 6, 0)
+  R:Track({ Refresh = function()
+    local owner = ns.Hide.CenterOwner()
+    center.SetActive(not owner)
+    centerNote:SetText(owner and ("Off: " .. owner .. "'s Cooldown Manager lays out this row.") or "")
+  end })
   local hideCount = R:Row("Hide icons and bars", "Buffs and debuffs you see elsewhere (Flame Shock on your target frame and nameplates): their icon or bar is hidden in the Cooldown Manager, but they stay tracked, so your rules still see them in combat. /pt hide opens the list too.")
   local hideBtn = UI.Button(hideCount, "Choose...", 110, function() ns.Hide.Open() end)
   hideBtn:SetPoint("LEFT", R.ctrl, 0)

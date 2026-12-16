@@ -2,7 +2,7 @@
 
 ## 2.7.2
 
-- We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth and Proc This!'s Center CDM Tracked Buffs both placed the same icons, and FlareUI gave a slot to buffs hidden in Proc This!, so the icons moved around an empty gap when one came up. Proc This! now sets FlareUI's Tracked Buffs Growth to Default at login (From the Middle there turns on Center CDM Tracked Buffs, so the row stays centred), and hidden buffs leave no gap. With EllesmereUI's Cooldown Manager on, Proc This! asks once whether to turn it off so Blizzard's Cooldown Manager comes back (nothing changes unless you say yes); kept on, Proc This! no longer moves or fades its icons (hide buffs in EllesmereUI's settings). Icons another addon fades out no longer take a slot either.
+- We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth and Proc This!'s Center CDM Tracked Buffs both placed the same icons. Center CDM Tracked Buffs now turns itself off while FlareUI's or EllesmereUI's Cooldown Manager is on, since they lay out that row themselves; your choice is kept for when they're off, and nothing of theirs is changed. Proc This! also no longer fades icons on EllesmereUI's bars (hide buffs in its settings there), and icons another addon fades out no longer take a slot.
 
 ## 2.7.1
 
