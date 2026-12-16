@@ -840,7 +840,7 @@ local function PageSettings(_, R)
     if v then ns.Hide.Apply(); ns.Hide.FlareNote()
     else ns.Print("buff icons centred: off. /reload puts them back in the Cooldown Manager's own places.") end
   end }, Changed,
-    "Cooldown Manager's Tracked Buffs grow from the center. With FlareUI's Cooldown Manager: off while its Growth (Edit Mode) packs the row; set that to Default to use this one, which leaves no gap for icons hidden here.")
+    "Cooldown Manager's Tracked Buffs grow from the center. With FlareUI's Cooldown Manager: Proc This! sets its Tracked Buffs Growth (Edit Mode) to Default at login, so this one places the row and icons hidden here leave no gap. With EllesmereUI's Cooldown Manager bars: off, its bar settings place the icons.")
   local hideCount = R:Row("Hide icons and bars", "Buffs and debuffs you see elsewhere (Flame Shock on your target frame and nameplates): their icon or bar is hidden in the Cooldown Manager, but they stay tracked, so your rules still see them in combat. /pt hide opens the list too.")
   local hideBtn = UI.Button(hideCount, "Choose...", 110, function() ns.Hide.Open() end)
   hideBtn:SetPoint("LEFT", R.ctrl, 0)

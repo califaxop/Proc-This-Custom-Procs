@@ -67,8 +67,52 @@ function H.FlarePacks()
   return grow ~= nil and grow ~= "blizzard"
 end
 
+-- (2.7.2) At login, with FlareUI's Cooldown Manager on, Proc This! sets its Tracked Buffs Growth to
+-- Blizzard (Default), so Proc This! places that row and buffs hidden here leave no gap. From the
+-- Middle (FlareUI's default) becomes Proc This!'s Center CDM Tracked Buffs, so the row stays centred.
+-- Set back in Edit Mode, FlareUI's packing holds for the session (Proc This! stands aside).
+function H.FlareDefault()
+  if not H.FlarePacks() then return false end
+  local F = _G.FlareUI
+  local grow = F.db.profile.cooldownmanager.grow
+  local was = grow.buffs
+  grow.buffs = "blizzard"
+  if (was == "CENTER" or was == "CENTER_UP") and ns.db then ns.db.cdmCenter = true end
+  local CM = F.CooldownManager
+  if type(CM.Refresh) == "function" then pcall(CM.Refresh, CM) end
+  ns.Print("set FlareUI's Tracked Buffs Growth to Default, so Proc This! "
+    .. ((ns.db and ns.db.cdmCenter) and "centres them" or "places them") .. " and hidden buffs leave no gap.")
+  return true
+end
+
+-- (2.7.2) EllesmereUI's Cooldown Manager (its CDM Bars, on by default) takes the Cooldown Manager's
+-- icons onto its own bars and sets their places and alpha itself each time it lays them out: moving
+-- or fading them here fought it. Then Proc This! leaves them alone (EllesmereUI's bar settings say
+-- how they grow and which show); its rules still read the Cooldown Manager as before.
+function H.EuiOwns()
+  local E = _G.EllesmereUI
+  local lite = type(E) == "table" and type(E.Lite) == "table" and E.Lite.GetAddon
+  if type(lite) ~= "function" then return false end
+  local ok, cdm = pcall(lite, "EllesmereUICooldownManager", true)
+  local p = ok and type(cdm) == "table" and type(cdm.db) == "table" and cdm.db.profile
+  return type(p) == "table" and type(p.cdmBars) == "table" and p.cdmBars.enabled == true or false
+end
+
+local function EuiNote()
+  if H.euiNoted or not H.EuiOwns() then return end
+  local any = false
+  for _ in pairs(ns.db and ns.db.cdmHidden or {}) do any = true; break end
+  if not (any or (ns.db and ns.db.cdmCenter)) then return end
+  H.euiNoted = true
+  ns.Print("EllesmereUI's Cooldown Manager lays out the Tracked Buffs on its own bars: Proc This! leaves them to it"
+    .. (any and " (buffs hidden in Proc This! aren't hidden there: hide them in EllesmereUI's Cooldown Manager settings)" or "")
+    .. ". Your rules still see every tracked buff.")
+end
+H.EuiNote = EuiNote
+
 -- once a session: FlareUI packs the row and buffs are hidden here, so they leave gaps there
 local function FlareNote()
+  EuiNote()
   if H.flareNoted or not H.FlarePacks() then return end
   local any = false
   for _ in pairs(ns.db and ns.db.cdmHidden or {}) do any = true; break end
@@ -76,8 +120,8 @@ local function FlareNote()
   H.flareNoted = true
   if any then
     ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs, and it leaves a slot for buffs hidden here: "
-      .. "the icons move around an empty gap when one comes up. To close it, set Tracked Buffs' Growth to Default in Edit Mode "
-      .. "(FlareUI's option on the viewer) and turn on Center CDM Tracked Buffs in Proc This!.")
+      .. "the icons move around an empty gap when one comes up. Proc This! sets Growth back to Default at your next login "
+      .. "(or set it in Edit Mode now).")
   else
     ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs: Proc This!'s Center CDM Tracked Buffs leaves the row to it.")
   end
@@ -86,10 +130,10 @@ H.FlareNote = FlareNote
 
 -- the icons showing, side by side around the row's middle (in the Cooldown Manager's order).
 -- (2.7.2) Not an icon faded out (another addon's, or a frame reused before its fade comes off), and
--- nothing while FlareUI packs the row.
+-- nothing while FlareUI packs the row or EllesmereUI's bars hold the icons.
 local function CenterIcons(viewer)
   if centering or not (ns.db and ns.db.cdmCenter) then return end
-  if H.FlarePacks() then return end
+  if H.FlarePacks() or H.EuiOwns() then return end
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
   local box = viewer.GetItemContainerFrame and viewer:GetItemContainerFrame() or viewer
@@ -125,6 +169,7 @@ H.CenterIcons = CenterIcons
 local function ApplyViewer(viewer)
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
+  if H.EuiOwns() then return end   -- (2.7.2: EllesmereUI's bars set the icons' places and alpha)
   local center = viewer == _G[CENTER_VIEWER]
   for f in pool:EnumerateActive() do
     ApplyItem(viewer, f)
@@ -164,6 +209,7 @@ function H.Hook()
       end
     end
   end
+  Try(H.FlareDefault)
   H.Apply()
   Try(FlareNote)
 end
