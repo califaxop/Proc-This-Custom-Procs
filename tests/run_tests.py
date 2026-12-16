@@ -1278,5 +1278,39 @@ def _():
     assert(p and p[4] == 0, "Flame Shock ran out: Lightning Shield in the middle")
     """
 
+@center_test("cdm center (2.7.2): an icon faded out (another addon's) takes no slot")
+def _():
+    """
+    NS.db.cdmCenter = true
+    NS.Hide.Hook()
+    items[2]:Show(); items[2]:SetAlpha(0); NS.Hide.CenterIcons(icons)
+    local function x(f) local p = f.points[1]; return p and p[4] end
+    assert(x(items[1]) == -21 and x(items[3]) == 21, "two around the middle, the faded one left out (" .. tostring(x(items[1])) .. ")")
+    """
+
+@center_test("cdm center (2.7.2): FlareUI's Growth packs the row: Proc This! leaves it alone, and says hidden buffs leave a gap there")
+def _():
+    """
+    local said = {}
+    local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
+    local grow = { buffs = "CENTER" }
+    FlareUI = { CooldownManager = { Enabled = function() return true end }, db = { profile = { cooldownmanager = { grow = grow } } } }
+    NS.Hide.flareNoted = nil
+    NS.db.cdmCenter = true
+    NS.Hide.Hook()
+    for _, f in ipairs(items) do assert(#f.points == 0, "not moved while FlareUI packs") end
+    assert(#said == 1 and said[1]:find("Growth to Default", 1, true), "said once: " .. tostring(said[1]))
+    NS.Hide.Apply(); NS.Hide.Set(945, "Lightning Shield", true)
+    assert(#said == 1, "once a session")
+    -- Growth back to Default: Proc This! centres again
+    grow.buffs = "blizzard"; NS.Hide.Set(945, "Lightning Shield", false)
+    assert(items[1].points[1] and items[1].points[1][4] == -21, "centred by Proc This! again")
+    -- FlareUI's Cooldown Manager off: Proc This!'s
+    grow.buffs = "CENTER"; FlareUI.CooldownManager.Enabled = function() return false end
+    items[1].points = {}; NS.Hide.CenterIcons(icons)
+    assert(items[1].points[1], "FlareUI's module off: centred")
+    FlareUI = nil; NS.Print = p0
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

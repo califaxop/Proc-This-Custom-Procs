@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.2
+
+- We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth (From the Middle by default) and Proc This!'s Center CDM Tracked Buffs both placed the same icons, and FlareUI gives a slot to buffs hidden in Proc This!, so the icons moved around an empty gap when one came up. Proc This! now leaves the row to FlareUI while its Growth is on, and says once how to close the gap: set Tracked Buffs' Growth to Default in Edit Mode and use Center CDM Tracked Buffs, which leaves no slot for hidden buffs. Icons another addon fades out no longer take a slot either.
+
 ## 2.7.1
 
 - We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.

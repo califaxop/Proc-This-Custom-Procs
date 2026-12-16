@@ -52,15 +52,51 @@ local centering = false
 local function Num(v) if ns.Readable(v) and type(v) == "number" then return v end end
 local function Bool(v) if ns.Readable(v) and type(v) == "boolean" then return v end end
 
--- the icons showing, side by side around the row's middle (in the Cooldown Manager's order)
+-- (2.7.2) FlareUI's Cooldown Manager packs the Tracked Buffs itself (its Growth, in the viewer's Edit Mode
+-- dialog: From the Middle by default): two addons placing the same icons moved them back and forth.
+-- Then Proc This! leaves the row to FlareUI. FlareUI packs every icon the Cooldown Manager shows,
+-- so a buff hidden here (faded, still shown) gets a slot there: an empty gap when it comes up.
+function H.FlarePacks()
+  local F = _G.FlareUI
+  local CM = type(F) == "table" and F.CooldownManager
+  if not (type(CM) == "table" and type(CM.Enabled) == "function") then return false end
+  local okE, on = pcall(CM.Enabled)
+  if not (okE and on) then return false end
+  local db = type(F.db) == "table" and type(F.db.profile) == "table" and F.db.profile.cooldownmanager
+  local grow = type(db) == "table" and type(db.grow) == "table" and db.grow.buffs
+  return grow ~= nil and grow ~= "blizzard"
+end
+
+-- once a session: FlareUI packs the row and buffs are hidden here, so they leave gaps there
+local function FlareNote()
+  if H.flareNoted or not H.FlarePacks() then return end
+  local any = false
+  for _ in pairs(ns.db and ns.db.cdmHidden or {}) do any = true; break end
+  if not (any or (ns.db and ns.db.cdmCenter)) then return end
+  H.flareNoted = true
+  if any then
+    ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs, and it leaves a slot for buffs hidden here: "
+      .. "the icons move around an empty gap when one comes up. To close it, set Tracked Buffs' Growth to Default in Edit Mode "
+      .. "(FlareUI's option on the viewer) and turn on Center CDM Tracked Buffs in Proc This!.")
+  else
+    ns.Print("FlareUI's Growth packs the Cooldown Manager's Tracked Buffs: Proc This!'s Center CDM Tracked Buffs leaves the row to it.")
+  end
+end
+H.FlareNote = FlareNote
+
+-- the icons showing, side by side around the row's middle (in the Cooldown Manager's order).
+-- (2.7.2) Not an icon faded out (another addon's, or a frame reused before its fade comes off), and
+-- nothing while FlareUI packs the row.
 local function CenterIcons(viewer)
   if centering or not (ns.db and ns.db.cdmCenter) then return end
+  if H.FlarePacks() then return end
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
   local box = viewer.GetItemContainerFrame and viewer:GetItemContainerFrame() or viewer
   local list = {}
   for f in pool:EnumerateActive() do
-    if Num(f.layoutIndex) and f:IsShown() and not Hidden(f.cooldownID) then list[#list + 1] = f end
+    local a = Num(f.GetAlpha and f:GetAlpha())
+    if Num(f.layoutIndex) and f:IsShown() and not Hidden(f.cooldownID) and not (a and a < 0.01) then list[#list + 1] = f end
   end
   local n = #list
   if n == 0 then return end
@@ -129,6 +165,7 @@ function H.Hook()
     end
   end
   H.Apply()
+  Try(FlareNote)
 end
 
 -- what the Cooldown Manager tracks as buffs and bars now (and anything hidden that isn't), by name:
@@ -166,6 +203,7 @@ function H.Set(cid, name, hide)
   ns.db.cdmHidden = ns.db.cdmHidden or {}
   ns.db.cdmHidden[cid] = hide and (name or true) or nil
   H.Apply() -- (centred: the row closes up around the middle)
+  if hide then Try(FlareNote) end
   if H.onChange then pcall(H.onChange) end
 end
 
