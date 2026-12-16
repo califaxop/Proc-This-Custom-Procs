@@ -1334,26 +1334,41 @@ def _():
     FlareUI = nil; NS.Print = p0
     """
 
-@center_test("cdm center (2.7.2): EllesmereUI's Cooldown Manager bars hold the icons: Proc This! neither moves nor fades them")
+@center_test("cdm center (2.7.2): EllesmereUI's Cooldown Manager bars hold the icons: Proc This! asks once, otherwise neither moves nor fades them")
 def _():
     """
-    local said = {}
+    local said, shown, reloads = {}, {}, 0
     local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
+    StaticPopupDialogs = {}; StaticPopup_Show = function(k) shown[#shown + 1] = k end
+    ReloadUI = function() reloads = reloads + 1 end
     local bars = { enabled = true }
     local cdm = { db = { profile = { cdmBars = bars } } }
     EllesmereUI = { Lite = { GetAddon = function(name) if name == "EllesmereUICooldownManager" then return cdm end end } }
-    NS.Hide.euiNoted = nil
+    NS.Hide.euiNoted = nil; NS.db.euiCdmAsked = nil
     NS.db.cdmCenter = true
     NS.Hide.Hook()
+    assert(#shown == 1 and shown[1] == "PROCTHIS_EUI_CDM", "asked at login")
+    local d = StaticPopupDialogs.PROCTHIS_EUI_CDM
+    assert(d.text:find("Turn off EllesmereUI's Cooldown Manager", 1, true) and not d.text:find("|", 1, true), "the question")
+    assert(#said == 0, "no chat note with the question")
+    assert(bars.enabled == true and reloads == 0, "nothing changed before an answer")
+    -- Keep It: not asked again at the next login; the chat note instead
     NS.Hide.Set(945, "Lightning Shield", true)
+    NS.Hide.Hook()
+    assert(#shown == 1, "asked once")
     for _, f in ipairs(items) do assert(#f.points == 0, "not moved") end
     for _, f in ipairs(items) do assert(f:GetAlpha() == 1, "not faded") end
-    assert(#said == 1 and said[1]:find("EllesmereUI", 1, true) and said[1]:find("hide them in EllesmereUI", 1, true), "said once: " .. tostring(said[1]))
+    assert(#said == 1 and said[1]:find("hide them in EllesmereUI", 1, true), "note: " .. tostring(said[1]))
     NS.Hide.Apply(); assert(#said == 1, "once a session")
-    -- its CDM bars off: Proc This!'s again
-    bars.enabled = false; NS.Hide.CenterIcons(icons)
-    assert(items[3].points[1] and items[3].points[1][4] == 0, "centred with EllesmereUI's bars off")
-    EllesmereUI = nil; NS.Print = p0
+    -- turning Center CDM Tracked Buffs on asks again; Turn Off and Reload
+    assert(NS.Hide.EuiAsk(true) and #shown == 2, "asked again")
+    NS.db.cdmCenter = false
+    d.OnAccept()
+    assert(bars.enabled == false and reloads == 1 and NS.db.cdmCenter == true, "turned off, centring on, reloaded")
+    assert(NS.Hide.EuiAsk(true) == false, "not asked while it's off")
+    NS.Hide.CenterIcons(icons)
+    assert(items[3].points[1] and items[3].points[1][4] == 0, "Proc This! centres with EllesmereUI's off")
+    EllesmereUI, StaticPopupDialogs, StaticPopup_Show, ReloadUI = nil, nil, nil, nil; NS.Print = p0
     """
 
 print(f"\n{count - len(failures)}/{count} passed")

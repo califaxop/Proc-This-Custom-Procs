@@ -89,13 +89,49 @@ end
 -- icons onto its own bars and sets their places and alpha itself each time it lays them out: moving
 -- or fading them here fought it. Then Proc This! leaves them alone (EllesmereUI's bar settings say
 -- how they grow and which show); its rules still read the Cooldown Manager as before.
-function H.EuiOwns()
+local function EuiBars()
   local E = _G.EllesmereUI
   local lite = type(E) == "table" and type(E.Lite) == "table" and E.Lite.GetAddon
-  if type(lite) ~= "function" then return false end
+  if type(lite) ~= "function" then return end
   local ok, cdm = pcall(lite, "EllesmereUICooldownManager", true)
   local p = ok and type(cdm) == "table" and type(cdm.db) == "table" and cdm.db.profile
-  return type(p) == "table" and type(p.cdmBars) == "table" and p.cdmBars.enabled == true or false
+  return type(p) == "table" and type(p.cdmBars) == "table" and p.cdmBars or nil
+end
+function H.EuiOwns()
+  local bars = EuiBars()
+  return bars and bars.enabled == true or false
+end
+
+-- (2.7.2) With EllesmereUI's Cooldown Manager on, Proc This! asks once (account-wide, and again
+-- when Center CDM Tracked Buffs is turned on) whether to turn it off, so Blizzard's Cooldown
+-- Manager comes back and Proc This! centres its Tracked Buffs and hides buffs there. Nothing
+-- changes unless the player says yes; then EllesmereUI's setting is turned off and the UI reloads
+-- (EllesmereUI puts Blizzard's Cooldown Manager back itself when that setting is off).
+function H.EuiTurnOff()
+  local bars = EuiBars()
+  if not (bars and bars.enabled) then return false end
+  bars.enabled = false
+  if ns.db then ns.db.cdmCenter = true end
+  if type(ReloadUI) == "function" then ReloadUI() end
+  return true
+end
+
+function H.EuiAsk(again)
+  if not (ns.db and H.EuiOwns()) then return false end
+  if ns.db.euiCdmAsked and not again then return false end
+  if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return false end
+  ns.db.euiCdmAsked = true
+  StaticPopupDialogs.PROCTHIS_EUI_CDM = StaticPopupDialogs.PROCTHIS_EUI_CDM or {
+    text = "Proc This!\n\nEllesmereUI's Cooldown Manager lays out your Tracked Buffs on its own bars, "
+      .. "so Proc This! can't center them or hide buffs in them.\n\n"
+      .. "Turn off EllesmereUI's Cooldown Manager? Its Cooldowns and Utility bars go too, Blizzard's "
+      .. "Cooldown Manager comes back, and the UI reloads. You can turn it on again in EllesmereUI's settings.",
+    button1 = "Turn Off and Reload", button2 = "Keep It",
+    OnAccept = function() H.EuiTurnOff() end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+  }
+  StaticPopup_Show("PROCTHIS_EUI_CDM")
+  return true
 end
 
 local function EuiNote()
@@ -211,7 +247,8 @@ function H.Hook()
   end
   Try(H.FlareDefault)
   H.Apply()
-  Try(FlareNote)
+  local ok, asked = pcall(H.EuiAsk)
+  if not (ok and asked) then Try(FlareNote) end
 end
 
 -- what the Cooldown Manager tracks as buffs and bars now (and anything hidden that isn't), by name:
