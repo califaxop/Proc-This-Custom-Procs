@@ -54,7 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
-- **2.7.2:** We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: Center CDM Tracked Buffs now turns itself off while FlareUI's or EllesmereUI's Cooldown Manager is on
+- **2.7.2:** We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: Center CDM Tracked Buffs and Hide icons and bars now turn themselves off while FlareUI's or EllesmereUI's Cooldown Manager is on
 - **2.7.1:** We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **2.7.0:** We've added Friendly Target and Enemy Target (click Any Target in a condition): the row holds only while your target is friendly, or one you can attack. Target is now called Any Target (friendly or enemy); your rules don't change. For example, Holy Shock glows while a friendly target is below 50% health.
 - **2.6.0:** We've added Spell conditions: [Spell] [Flame Shock] [Not usable] glows while Flame Shock is on cooldown or you can't cast it (not enough mana), [Usable] while you can. For example, Earth Shock glows while Flame Shock isn't usable.

@@ -1288,34 +1288,39 @@ def _():
     assert(x(items[1]) == -21 and x(items[3]) == 21, "two around the middle, the faded one left out (" .. tostring(x(items[1])) .. ")")
     """
 
-@center_test("cdm center (2.7.2): FlareUI's Cooldown Manager on: Proc This!'s centring off by itself (choice kept, FlareUI untouched), said once")
+@center_test("cdm center (2.7.2): FlareUI's Cooldown Manager on: Proc This!'s centring and hiding off by themselves (choices kept, FlareUI untouched), said once")
 def _():
     """
     local said = {}
     local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
     local grow = { buffs = "CENTER" }
-    FlareUI = { CooldownManager = { Enabled = function() return true end }, db = { profile = { cooldownmanager = { grow = grow } } } }
-    NS.Hide.hideNoted = nil; NS.db.otherCdmNoted = nil; NS.db.cdmHidden = {}
+    FlareUI = { CooldownManager = { Enabled = function() return false end }, db = { profile = { cooldownmanager = { grow = grow } } } }
+    NS.db.otherCdmNoted = nil
     NS.db.cdmCenter = true
+    -- faded by Proc This! before FlareUI's came on (mid-session): it comes back
     NS.Hide.Hook()
-    assert(NS.Hide.CenterOwner() == "FlareUI")
+    assert(items[4]:GetAlpha() == 0, "Stormstrike faded without FlareUI's")
+    FlareUI.CooldownManager.Enabled = function() return true end
+    for _, f in ipairs(items) do f.points = {} end
+    NS.Hide.Hook()
+    assert(NS.Hide.CdmOwner() == "FlareUI")
     for _, f in ipairs(items) do assert(#f.points == 0, "not moved while FlareUI's is on") end
-    assert(NS.db.cdmCenter == true and grow.buffs == "CENTER", "the choice kept; FlareUI's Growth untouched")
-    assert(#said == 1 and said[1]:find("FlareUI's Cooldown Manager lays out", 1, true) and not said[1]:find("gap", 1, true), "said: " .. tostring(said[1]))
-    -- Growth set to Blizzard there: still FlareUI's to lay out
-    grow.buffs = "blizzard"; NS.Hide.CenterIcons(icons)
-    for _, f in ipairs(items) do assert(#f.points == 0, "not moved with Blizzard Growth either") end
-    -- a buff hidden: the gap noted once a session; nothing at the next login
-    NS.Hide.Set(945, "Lightning Shield", true)
-    assert(#said == 2 and said[2]:find("take a slot", 1, true), "gap: " .. tostring(said[2]))
-    NS.Hide.Set(945, "Lightning Shield", false); NS.Hide.Set(945, "Lightning Shield", true)
-    NS.Hide.hideNoted = nil; NS.Hide.Hook()
-    assert(#said == 2, "once (account-wide note); hidden note only on hiding")
-    -- FlareUI's Cooldown Manager off: Proc This! centres again
+    for _, f in ipairs(items) do assert(f:GetAlpha() == 1, "nothing faded while FlareUI's is on") end
+    assert(NS.db.cdmCenter == true and NS.db.cdmHidden[17364] and grow.buffs == "CENTER", "the choices and list kept; FlareUI's Growth untouched")
+    assert(#said == 1 and said[1]:find("FlareUI's Cooldown Manager lays out", 1, true) and said[1]:find("Hide icons and bars", 1, true), "said: " .. tostring(said[1]))
+    -- Growth set to Blizzard there: still off
+    grow.buffs = "blizzard"; NS.Hide.Apply()
+    for _, f in ipairs(items) do assert(#f.points == 0 and f:GetAlpha() == 1, "Blizzard Growth: still off") end
+    -- /pt hide says why instead of opening; nothing more said at the next login
+    NS.Hide.Open()
+    assert(#said == 2 and said[2]:find("Your list is kept", 1, true), "open: " .. tostring(said[2]))
+    NS.Hide.Hook(); assert(#said == 2, "once")
+    -- FlareUI's Cooldown Manager off: Proc This!'s again
     FlareUI.CooldownManager.Enabled = function() return false end
-    assert(NS.Hide.CenterOwner() == nil)
-    NS.Hide.CenterIcons(icons)
-    assert(items[3].points[1] and items[3].points[1][4] == -21, "centred: Flame Shock and Stormstrike (Lightning Shield hidden)")
+    assert(NS.Hide.CdmOwner() == nil)
+    NS.Hide.Apply()
+    assert(items[4]:GetAlpha() == 0, "Stormstrike faded again")
+    assert(items[1].points[1] and items[1].points[1][4] == -21, "centred again")
     FlareUI = nil; NS.Print = p0
     """
 
@@ -1341,15 +1346,15 @@ def _():
     local bars = { enabled = true }
     local cdm = { db = { profile = { cdmBars = bars } } }
     EllesmereUI = { Lite = { GetAddon = function(name) if name == "EllesmereUICooldownManager" then return cdm end end } }
-    NS.Hide.hideNoted = nil; NS.db.otherCdmNoted = nil
+    NS.db.otherCdmNoted = nil
     NS.db.cdmCenter = true
     NS.Hide.Set(945, "Lightning Shield", true)
     NS.Hide.Hook()
-    assert(NS.Hide.CenterOwner() == "EllesmereUI")
+    assert(NS.Hide.CdmOwner() == "EllesmereUI")
     for _, f in ipairs(items) do assert(#f.points == 0, "not moved") end
     for _, f in ipairs(items) do assert(f:GetAlpha() == 1, "not faded") end
     assert(bars.enabled == true and NS.db.cdmCenter == true, "its setting and the choice kept")
-    assert(#said == 1 and said[1]:find("hide them in its Cooldown Manager settings", 1, true), "said once: " .. tostring(said[1]))
+    assert(#said == 1 and said[1]:find("Hide icons and bars are off", 1, true), "said once: " .. tostring(said[1]))
     NS.Hide.Apply(); NS.Hide.Hook(); assert(#said == 1, "once")
     -- its Cooldown Manager off: Proc This!'s again
     bars.enabled = false; NS.Hide.CenterIcons(icons)

@@ -33,8 +33,8 @@ local function Hidden(cid)
 end
 H.IsHidden = Hidden
 
-local function ApplyItem(viewer, f)
-  if Hidden(f.cooldownID) then
+local function ApplyItem(viewer, f, off)
+  if Hidden(f.cooldownID) and not off then
     f:SetAlpha(0)
     if f.SetMouseMotionEnabled then f:SetMouseMotionEnabled(false) end
     faded[f] = true
@@ -54,9 +54,10 @@ local function Bool(v) if ns.Readable(v) and type(v) == "boolean" then return v 
 
 -- (2.7.2) Another UI's Cooldown Manager with its own growth for the Tracked Buffs: FlareUI's (its
 -- Growth, in the viewer's Edit Mode dialog) or EllesmereUI's (its CDM Bars, on by default, which take
--- the icons onto its own bars). Two addons placing the same icons moved them back and forth, so
--- while one is on, Proc This!'s Center CDM Tracked Buffs is off (the saved choice is kept, for when
--- it's off again). Nothing of theirs is changed.
+-- the icons onto its own bars). Two addons placing the same icons moved them back and forth, and
+-- FlareUI kept a slot for a buff faded here (a gap when it came up), so while one is on, Proc This!'s
+-- Center CDM Tracked Buffs and Hide icons and bars are both off (the saved choices and the list are
+-- kept, for when it's off again). Nothing of theirs is changed.
 function H.FlareOn()
   local F = _G.FlareUI
   local CM = type(F) == "table" and F.CooldownManager
@@ -79,8 +80,9 @@ function H.EuiOwns()
   return bars and bars.enabled == true or false
 end
 
--- who lays out the Tracked Buffs instead of Proc This!'s centring (nil: Proc This! may)
-function H.CenterOwner()
+-- whose Cooldown Manager lays out the Tracked Buffs instead of Proc This! (nil: Proc This!'s centring
+-- and hiding work)
+function H.CdmOwner()
   if H.EuiOwns() then return "EllesmereUI" end
   if H.FlareOn() then return "FlareUI" end
 end
@@ -90,34 +92,24 @@ local function AnyHidden()
   return false
 end
 
--- Said once (account-wide, for each UI) when centring is on or buffs are hidden; the hidden-buff
--- part again once a session when a buff is hidden with that UI on.
-local function OtherUINote(hiding)
-  local owner = H.CenterOwner()
+-- Said once (account-wide, for each UI) when centring is on or buffs are hidden.
+local function OtherUINote()
+  local owner = H.CdmOwner()
   if not (owner and ns.db) then return end
-  local hidden = {
-    FlareUI = "buffs hidden in Proc This! still take a slot in FlareUI's Tracked Buffs row (a gap when one comes up)",
-    EllesmereUI = "buffs hidden in Proc This! aren't hidden on EllesmereUI's bars: hide them in its Cooldown Manager settings",
-  }
   ns.db.otherCdmNoted = ns.db.otherCdmNoted or {}
-  if not ns.db.otherCdmNoted[owner] and (ns.db.cdmCenter or AnyHidden()) then
-    ns.db.otherCdmNoted[owner] = true
-    H.hideNoted = H.hideNoted or AnyHidden()
-    ns.Print(owner .. "'s Cooldown Manager lays out the Tracked Buffs, so Proc This!'s Center CDM Tracked Buffs is off "
-      .. "while it's on (your choice is kept)" .. (AnyHidden() and "; " .. hidden[owner] or "") .. ".")
-  elseif hiding and not H.hideNoted then
-    H.hideNoted = true
-    ns.Print(owner .. "'s Cooldown Manager is on: " .. hidden[owner] .. ".")
-  end
+  if ns.db.otherCdmNoted[owner] or not (ns.db.cdmCenter or AnyHidden()) then return end
+  ns.db.otherCdmNoted[owner] = true
+  ns.Print(owner .. "'s Cooldown Manager lays out the Tracked Buffs, so Proc This!'s Center CDM Tracked Buffs and "
+    .. "Hide icons and bars are off while it's on (your choices are kept). Your rules still see every tracked buff.")
 end
 H.OtherUINote = OtherUINote
 
 -- the icons showing, side by side around the row's middle (in the Cooldown Manager's order).
 -- (2.7.2) Not an icon faded out (another addon's, or a frame reused before its fade comes off), and
--- nothing while another UI's Cooldown Manager lays out the row (H.CenterOwner).
+-- nothing while another UI's Cooldown Manager lays out the row (H.CdmOwner).
 local function CenterIcons(viewer)
   if centering or not (ns.db and ns.db.cdmCenter) then return end
-  if H.CenterOwner() then return end
+  if H.CdmOwner() then return end
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
   local box = viewer.GetItemContainerFrame and viewer:GetItemContainerFrame() or viewer
@@ -154,9 +146,10 @@ local function ApplyViewer(viewer)
   local pool = viewer and viewer.itemFramePool
   if not (pool and pool.EnumerateActive) then return end
   if H.EuiOwns() then return end   -- (2.7.2: EllesmereUI's bars set the icons' places and alpha)
+  local off = H.CdmOwner() ~= nil  -- (2.7.2: FlareUI's: nothing faded; ones faded before come back)
   local center = viewer == _G[CENTER_VIEWER]
   for f in pool:EnumerateActive() do
-    ApplyItem(viewer, f)
+    ApplyItem(viewer, f, off)
     -- an icon showing or hiding (it came up, ran out): the row closes up around the middle
     if center and not itemHooked[f] and f.HookScript then
       itemHooked[f] = true
@@ -232,7 +225,6 @@ function H.Set(cid, name, hide)
   ns.db.cdmHidden = ns.db.cdmHidden or {}
   ns.db.cdmHidden[cid] = hide and (name or true) or nil
   H.Apply() -- (centred: the row closes up around the middle)
-  if hide then Try(OtherUINote, true) end
   if H.onChange then pcall(H.onChange) end
 end
 
@@ -273,6 +265,12 @@ local function Row(i)
 end
 
 function H.Open()
+  local owner = H.CdmOwner()
+  if owner then
+    ns.Print("Hide icons and bars is off while " .. owner .. "'s Cooldown Manager is on: it lays out the Tracked Buffs "
+      .. "(hide them in its settings). Your list is kept.")
+    return
+  end
   if not win then Build() end
   local list = H.List()
   local y = -34 - 24 - (win.body:GetStringHeight() or 30) - 14

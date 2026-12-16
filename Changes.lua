@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
   { "2.7.2", {
-    "We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth and Proc This!'s Center CDM Tracked Buffs both placed the same icons. Center CDM Tracked Buffs now turns itself off while FlareUI's or EllesmereUI's Cooldown Manager is on, since they lay out that row themselves; your choice is kept for when they're off, and nothing of theirs is changed. Proc This! also no longer fades icons on EllesmereUI's bars (hide buffs in its settings there), and icons another addon fades out no longer take a slot.",
+    "We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth and Proc This!'s Center CDM Tracked Buffs both placed the same icons, and FlareUI kept a slot for buffs hidden in Proc This!, so the icons moved around an empty gap when one came up. Center CDM Tracked Buffs and Hide icons and bars now turn themselves off while FlareUI's or EllesmereUI's Cooldown Manager is on, since they lay out that row themselves; your choices and hidden list are kept for when they're off, and nothing of theirs is changed. Icons another addon fades out no longer take a slot either.",
   } },
   { "2.7.1", {
     "We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.",
