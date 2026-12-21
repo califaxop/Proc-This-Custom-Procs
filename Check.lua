@@ -16,7 +16,7 @@ function C.CDMOn() return (GetCVarBool and GetCVarBool("cooldownViewerEnabled"))
 local NEEDS = { buff = true, debuff = true }
 function C.Untracked()
   local out, seen = {}, {}
-  for _, r in ipairs(ns.db and ns.db.rules or {}) do
+  for _, r in ipairs(ns.db and ns.ActiveRules() or {}) do
     if r.enabled then
       for _, a in ipairs(r.auras or {}) do
         local theirs = a.unit == "target" and a.mine == false

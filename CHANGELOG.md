@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.0
+
+- We've added rules for each talent spec: with dual specialization, Primary and Secondary talents each have their own list, and your bars switch with your talents. Your rules stay with Primary; Secondary starts empty. Rules > Rules for shows either list to edit, and Settings > Copy from copies rules from one to the other.
+
 ## 2.7.2
 
 - We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: FlareUI's Growth and Proc This!'s Center CDM Tracked Buffs both placed the same icons, and FlareUI kept a slot for buffs hidden in Proc This!, so the icons moved around an empty gap when one came up. Center CDM Tracked Buffs and Hide icons and bars now turn themselves off while FlareUI's or EllesmereUI's Cooldown Manager is on, since they lay out that row themselves; your choices and hidden list are kept for when they're off, and nothing of theirs is changed. Icons another addon fades out no longer take a slot either.

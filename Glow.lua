@@ -61,7 +61,7 @@ function G.ForgetSlots() wipe(slotCache) end
 -- Proc This! reads it as right now (macros follow their [conditions])
 function G.ButtonReport()
   local ruled, lines = {}, {}
-  for _, r in ipairs(ns.db.rules) do local n = ns.RuleSpellName(r); if n then ruled[n] = true end end
+  for _, r in ipairs(ns.ActiveRules()) do local n = ns.RuleSpellName(r); if n then ruled[n] = true end end
   for _, b in ipairs(Buttons()) do
     local action = b:IsVisible() and BT.Action(b)
     if action then
@@ -496,7 +496,8 @@ function G.CheckAura(rule, a)
   end
   if a.kind == "rule" then
     -- "Rule X is (not) active": that rule's own result right now
-    local other = ns.RuleById(a.rule)
+    -- (2.8.0: in the list your bars follow, the active talent spec's)
+    local other = ns.RuleById(a.rule, ns.ActiveRules())
     if not other then return R.UNKNOWN, "pick a rule" end
     if other == rule then return R.ERROR, "a rule can't depend on itself" end
     local label = ns.RuleLabel(other)
@@ -712,10 +713,11 @@ local clock = function() return debugprofilestop and debugprofilestop() or GetTi
 -- The rules your bars follow: yours, with the one open in the rule window (a draft: G.preview) in
 -- its place, or after them when it's new, until it's applied or cancelled (2.4.1)
 function G.Rules()
+  local list = ns.ActiveRules()   -- (2.8.0: the active talent spec's)
   local p = G.preview
-  if not p then return ns.db.rules end
+  if not p then return list end
   local out, placed = {}, false
-  for _, r in ipairs(ns.db.rules) do
+  for _, r in ipairs(list) do
     if r.id == p.id then out[#out + 1] = p; placed = true else out[#out + 1] = r end
   end
   if not placed then out[#out + 1] = p end
@@ -856,7 +858,8 @@ function G.Init()
     "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED",
     "LOSS_OF_CONTROL_ADDED", "LOSS_OF_CONTROL_UPDATE",
     "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "PLAYER_TARGET_CHANGED", "COMBO_TARGET_CHANGED",
-    "MODIFIER_STATE_CHANGED", "ADDON_LOADED", "BAG_UPDATE_COOLDOWN" }) do -- (a macro with [mod] conditions shows another spell)
+    "MODIFIER_STATE_CHANGED", "ADDON_LOADED", "BAG_UPDATE_COOLDOWN",
+    "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do -- (2.8.0: a talent spec swap: its own rules) -- (a macro with [mod] conditions shows another spell)
     pcall(ev.RegisterEvent, ev, e)
   end
   for _, e in ipairs({ "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_COMBAT", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" }) do
@@ -895,6 +898,8 @@ function G.Init()
       if event == "PLAYER_ENTERING_WORLD" then BT.Rescan() end
     elseif event == "ADDON_LOADED" then
       BT.Rescan() -- (a bar addon may have come in)
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
+      if ns.OnSpecChanged then pcall(ns.OnSpecChanged) end
     end
     Soon()
   end)

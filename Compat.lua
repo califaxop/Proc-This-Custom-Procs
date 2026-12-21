@@ -44,6 +44,9 @@ local FORMS = {
   { "ComboPoints", "GetComboPoints" },
   { "PowerSecrecy", "C_Secrets.GetPowerTypeSecrecy" },
   { "PowerSecret", "C_Secrets.ShouldUnitPowerBeSecret" },
+  -- talents (2.8.0: each talent spec's own rules)
+  { "ActiveSpecGroup", "C_SpecializationInfo.GetActiveSpecGroup", "GetActiveTalentGroup" },
+  { "NumSpecGroups", "GetNumSpecGroups", "GetNumTalentGroups" },
   -- the action bars
   { "ActionInfo", "GetActionInfo" },
   { "MacroSpell", "GetMacroSpell" },

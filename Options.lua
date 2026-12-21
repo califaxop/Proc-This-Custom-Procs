@@ -10,7 +10,14 @@ local win, ui
 -- (2.4.1) the rule window edits a copy, the draft: Apply saves it (a new one is added then), Cancel
 -- or closing the window drops it. Until then your bars follow the draft (Glow.preview).
 local draft
+-- (2.8.0) the talent spec whose list the draft belongs to (Apply saves it there)
+local draftSpec
 local function Rule() return draft or ns.db.rules[selected] end
+-- the note for a list your bars don't follow right now
+local function OtherSpecNote()
+  return format("For your %s talents: checked once you switch to them (you're on %s).",
+    ns.SPEC_NAMES[ns.ViewSpec()], ns.SPEC_NAMES[ns.ActiveSpec()])
+end
 local function Field(tbl, key) return { function() local t = tbl(); return t and t[key] end, function(v) local t = tbl(); if t then t[key] = v end end } end
 
 local LIST_W = 420 -- the rules list
@@ -555,7 +562,8 @@ local function BuildEditor(p)
     local name = ns.RuleSpellName(r)
     if not name then e.status:SetText("|cffff6060Type a spell or item: name or ID.|r"); return end
     local lines = {}
-    lines[#lines + 1] = ResultLine(ns.Glow.Evaluate(r))
+    local live = ns.ViewingActive()
+    lines[#lines + 1] = live and ResultLine(ns.Glow.Evaluate(r)) or ("|cffffd200" .. OtherSpecNote() .. "|r")
     local nb = ns.Glow.CountButtons(r)
     lines[#lines + 1] = nb > 0 and format("On your action bars: %d button%s", nb, nb == 1 and "" or "s")
       or (r.rank == "max" and ns.RuleRank(r) and format("|cffff6060Your max rank (Rank %d) isn't on any shown action bar.|r", ns.RuleRank(r)))
@@ -565,7 +573,8 @@ local function BuildEditor(p)
       local an = ns.AuraName(r, a)
       if a.kind == "rule" then
         local other = ns.RuleById(a.rule)
-        if other then
+        if other and not live then lines[#lines + 1] = format("Rule %s", ns.RuleLabel(other))
+        elseif other then
           local st2, why2 = ns.Glow.Evaluate(other)
           lines[#lines + 1] = format("Rule %s: %s", ns.RuleLabel(other),
             st2 == Res.GATED and "|cffffd200active when the game says so (hidden values)|r"
@@ -732,9 +741,12 @@ local function BuildList(p, top)
   -- red error, none when it doesn't hold (or is off); its line on hover
   l.RefreshStatus = function()
     ns.Glow.NewPass()
+    local live = ns.ViewingActive()
     for i, r in ipairs(ns.db.rules) do
       local row = rows[i]
-      if row then
+      if row and not live then
+        row.dot:Hide(); row.why = r.enabled and OtherSpecNote() or "Off"
+      elseif row then
         local st, why, set = ns.Glow.Evaluate(r)
         local c = STATUS_DOT[st]
         row.dot:SetShown(r.enabled and c ~= nil)
@@ -753,15 +765,35 @@ local list, editor, editWin
 local function PageRules(p, R)
   R:Section("Your rules")
   R:Note("Each rule glows a spell or item on your action bars while its conditions hold. Click a rule to select it; Edit rule (or a double-click) opens it in its own window, where Apply saves your changes (a new rule is added only then) and Cancel drops them. The dot: green glowing, yellow the game decides, orange can't tell, red an error.")
+  -- (2.8.0) each talent spec's own list: which one you're looking at
+  local specOpts = { { 1, "Primary talents" }, { 2, "Secondary talents" } }
+  local spec, specRow = R:Toggle("Rules for", 170, specOpts, { ns.ViewSpec, function(v)
+    ns.viewSpec = (v ~= ns.ActiveSpec()) and v or nil
+    selected = 1
+  end }, function() ui.Refresh() end,
+    "Each talent spec has its own rules. Your bars follow the active spec's; you can look at and edit the other's here.")
+  local specNote = UI.Note(specRow, "")
+  specNote:SetPoint("LEFT", spec, "RIGHT", 10, 0)
+  local function RefreshSpec()
+    local act = ns.ActiveSpec()
+    for i, o in ipairs(specOpts) do o[2] = ns.SPEC_NAMES[i] .. " talents" .. (i == act and " (active)" or "") end
+    spec.Refresh()
+    local dual, busy = ns.HasDualSpec(), editWin and editWin:IsShown()
+    spec.SetActive(dual and not busy)
+    specNote:SetText((not dual and "Dual specialization isn't unlocked on this character.")
+      or (busy and "Close the rule window to switch.")
+      or (ns.ViewingActive() and "Your bars follow these rules now." or "Glows once you switch to these talents."))
+  end
   list = BuildList(p, R:Space(390))
   ui = { Refresh = function()
+      RefreshSpec()
       list.Refresh()
       if editor and editWin:IsShown() then
         if not Rule() then editWin:Hide(); return end -- (its rule was removed)
         editor.Refresh(); editor.UpdateStatus()
         local r = Rule()
         local isNew = true
-        for _, x in ipairs(ns.db.rules) do if r and x.id == r.id then isNew = false end end
+        for _, x in ipairs(ns.SpecRules(draftSpec or ns.ViewSpec())) do if r and x.id == r.id then isNew = false end end
         editWin:SetTitle(r and ((isNew and "New Rule: " or "Edit Rule: ") .. ns.RuleLabel(r)) or "Edit Rule")
       end
     end,
@@ -785,11 +817,12 @@ local function BuildEditWindow()
   local apply = UI.Button(editWin, "Apply", 96, function()
     if not draft then return end
     local at
-    for i, r in ipairs(ns.db.rules) do if r.id == draft.id then at = i end end
-    if at then ns.db.rules[at] = draft
+    local list = ns.SpecRules(draftSpec or ns.ViewSpec())   -- (2.8.0: the draft's talent spec's list)
+    for i, r in ipairs(list) do if r.id == draft.id then at = i end end
+    if at then list[at] = draft
     else
       if ns.char then ns.char.fresh = nil end -- (you're making this character's rules yourself)
-      table.insert(ns.db.rules, draft); at = #ns.db.rules
+      table.insert(list, draft); at = #list
     end
     selected, draft = at, nil
     editWin:Hide()
@@ -798,7 +831,7 @@ local function BuildEditWindow()
   apply:SetPoint("RIGHT", cancel, "LEFT", -8, 0)   -- (Apply left of Cancel)
   editWin.apply = apply
   editWin:HookScript("OnHide", function()
-    draft = nil; ns.Glow.preview = nil
+    draft, draftSpec = nil, nil; ns.Glow.preview = nil
     if ui then ui.Refresh() end
     Changed()
   end)
@@ -815,11 +848,31 @@ function ns.OpenRuleEditor(newRule)
     if not r then return end
     draft = ns.Copy(r)
   end
-  ns.Glow.preview = draft
+  draftSpec = ns.ViewSpec()
+  -- (your bars follow the draft only when it's for the talents you're on)
+  ns.Glow.preview = (draftSpec == ns.ActiveSpec()) and draft or nil
   Changed()
   if win then ns.Suite.Place(editWin, win) end
   editWin:Show(); editWin:Raise()
   ui.Refresh()
+end
+
+-- (2.8.0) your talent spec changed: your bars follow the other list (Glow's update), the Rules tab
+-- shows it, and a rule window still open keeps editing the list it came from
+local lastSpec
+function ns.OnSpecChanged()
+  local now = ns.ActiveSpec()
+  if lastSpec == nil or now == lastSpec then lastSpec = now; return end
+  lastSpec = now
+  if editWin and editWin:IsShown() and draftSpec then
+    ns.viewSpec = (draftSpec ~= now) and draftSpec or nil
+    ns.Glow.preview = (draftSpec == now) and draft or nil
+  else
+    ns.viewSpec = nil; selected = 1
+  end
+  local n = #ns.ActiveRules()
+  ns.Print(format("%s talents: your bars follow their rules now (%d rule%s).", ns.SPEC_NAMES[now], n, n == 1 and "" or "s"))
+  if ui and win and win:IsShown() then ui.Refresh() end
 end
 
 local function PageSettings(_, R)
@@ -873,12 +926,14 @@ local function PageSettings(_, R)
   local here = R:Note("")
   local others, pick = {}, nil
   local from, row = R:Toggle("Copy from", 260, others, { function() return pick end, function(v) pick = v end }, nil,
-    "Which character's rules to copy.")
+    "Which character's rules to copy (each talent spec's list on its own, this character's other one too).")
   local copy = UI.Button(row, "Copy to this character", 170, function()
     local src = pick and ns.RulesOf(pick)
     if not src then return end
     local n = ns.AddRuleCopies(src)
-    ns.Print(format("copied %d rule%s from %s.", n, n == 1 and "" or "s", pick == "*shared" and "the shared list" or pick))
+    local label = pick
+    for _, o in ipairs(others) do if o[1] == pick then label = o[2]:gsub(" %(%d+%)$", "") end end
+    ns.Print(format("copied %d rule%s from %s.", n, n == 1 and "" or "s", pick == "*shared" and "the shared list" or label))
     if ui then ui.Refresh() end
     Changed(); from.Refresh()
   end)
@@ -892,7 +947,9 @@ local function PageSettings(_, R)
     for _, o in ipairs(others) do if o[1] == pick then valid = true end end
     if not valid then pick = others[1] and others[1][1] or nil end
     if #others == 0 then others[1] = { nil, "(no other character has rules yet)" } end
-    here:SetText(format("Rules on %s: %d", ns.CharKey(), #ns.db.rules))
+    here:SetText(ns.HasDualSpec()
+      and format("Rules on %s, %s talents: %d (copies go here; pick the list under Rules)", ns.CharKey(), ns.SPEC_NAMES[ns.ViewSpec()], #ns.db.rules)
+      or format("Rules on %s: %d", ns.CharKey(), #ns.db.rules))
     r0()
     copy:SetEnabled(pick ~= nil)
   end
@@ -935,6 +992,7 @@ local function PageHelp(p, R)
   para("Instant Cast rows: the spell is instant cast right now, from its cast time (readable in combat). Covers Maelstrom Weapon at 5 stacks, Nature's Swiftness, Presence of Mind, Shadow Trance and the like. Example: Lightning Bolt glows while Lightning Bolt is instant. /pt spell <spell> shows a spell's cast time.", true)
   para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
+  para("With dual specialization, each talent spec has its own list: Primary talents keep the rules you had, Secondary talents start empty. Your bars follow the active spec's rules and switch when you do. Rules > Rules for shows either list to edit; Settings > Copy from copies rules from one to the other.", true)
   R:Section("Commands")
   para("/pt (or /proc, /procthis): this window.  /pt test: every rule's glow for 3 seconds.  " ..
     "/pt auras: the buffs and debuffs on you and your target with their spell IDs (out of combat).  " ..
@@ -952,7 +1010,7 @@ local function BuildWindow()
       { "Help", "How rules work, the Cooldown Manager, and the commands.", PageHelp },
     },
     categories = { { "Proc This!", { 1, 2 } }, { "Help", { 3 } } } })
-  win:HookScript("OnHide", function() if editWin then editWin:Hide() end end)
+  win:HookScript("OnHide", function() if editWin then editWin:Hide() end; ns.viewSpec = nil end)
   win:HookScript("OnShow", function() ui.Refresh() end)
   local t = 0
   win:SetScript("OnUpdate", function(_, dt) t = t + dt; if t > 0.5 then t = 0; ui.Status() end end)
@@ -988,7 +1046,8 @@ function ns.OpenShare(fill, note)
       if not rules then msg:SetText("|cffff6060Can't import: " .. err .. ".|r"); return end
       local n = ns.AddRuleCopies(rules)
       selected = #ns.db.rules - n + 1
-      msg:SetText(format("|cff60ff60Added %d rule%s|r to this character's list.", n, n == 1 and "" or "s"))
+      msg:SetText(format("|cff60ff60Added %d rule%s|r to this character's %slist.", n, n == 1 and "" or "s",
+        ns.HasDualSpec() and (ns.SPEC_NAMES[ns.ViewSpec()] .. " talents ") or ""))
       if ui then ui.Refresh() end
       Changed()
     end)
@@ -1025,19 +1084,23 @@ local function Report()
   for _, l in ipairs(ns.API.Report()) do if l:find("not on this client", 1, true) then missing[#missing + 1] = l:match("^(%w+)") end end
   add("game functions: %s", #missing == 0 and "all present" or ("missing " .. table.concat(missing, ", ")))
   ns.Glow.NewPass()
-  for i, r in ipairs(ns.db.rules) do
+  local active = ns.ActiveRules()
+  if ns.HasDualSpec() then
+    add("talents: %s active; rules: Primary %d, Secondary %d", ns.SPEC_NAMES[ns.ActiveSpec()], #ns.SpecRules(1), #ns.SpecRules(2))
+  end
+  for i, r in ipairs(active) do
     local st, why = ns.Glow.Evaluate(r)
     add("rule %d %s: %s%s%s", i, ns.RuleLabel(r), r.enabled and st or "off", why and (" - " .. why) or "",
       ns.Glow.CountButtons(r) > 0 and "" or " (not on a shown button)")
   end
   if #ns.Glow.errors == 0 then add("errors caught: none") end
   for _, e in ipairs(ns.Glow.errors) do add("error (%s, x%d, %.0f s ago): %s", e.where, e.n, GetTime() - e.at, e.msg) end
-  add("rules: %s", ns.Share.Export(ns.db.rules))
+  add("rules: %s", ns.Share.Export(active))
   -- one line for the box, " // " between parts (the window doubles any |)
   local on = 0
-  for _, r in ipairs(ns.db.rules) do if r.enabled then on = on + 1 end end
+  for _, r in ipairs(active) do if r.enabled then on = on + 1 end end
   return table.concat(L, " // "), {
-    { "Interface\\Icons\\Spell_Nature_LightningShield", "Rules", format("%d (%d on)", #ns.db.rules, on) },
+    { "Interface\\Icons\\Spell_Nature_LightningShield", "Rules", format("%d (%d on)", #active, on) },
     { "Interface\\Icons\\INV_Misc_Note_01", "Errors caught", #ns.Glow.errors },
     { "Interface\\Icons\\INV_Misc_PocketWatch_01", "Cooldown Manager", (GetCVarBool and GetCVarBool("cooldownViewerEnabled")) and "on" or "off" },
     { "Interface\\Icons\\Spell_Shadow_DetectInvisibility", "Auras hidden now", ns.State.AurasLocked() and "yes" or "no" },
@@ -1079,6 +1142,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ns.name then
     ns.LoadDB()
   elseif event == "PLAYER_LOGIN" then
+    lastSpec = ns.ActiveSpec()   -- (2.8.0: swaps from here on say which list your bars follow)
     -- a character's first login: its rules from the old shared list (once its spellbook is in)
     local okS, eS = pcall(ns.SetUpCharacter, false)
     if not okS then ns.Print("start-up error: " .. tostring(eS)) end

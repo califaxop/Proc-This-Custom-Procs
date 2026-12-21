@@ -659,7 +659,7 @@ function S.OnCast(spellID, castGUID)
   end
   if not (to and to.other) then castAt[n] = GetTime() end -- (not a buff you put on someone else)
   if not ns.db or not key then return end
-  for _, r in ipairs(ns.db.rules) do
+  for _, r in ipairs(ns.ActiveRules()) do
     for _, a in ipairs(r.auras or {}) do
       if a.unit == "target" and a.kind == "debuff" then
         local dn = ns.AuraName(r, a)

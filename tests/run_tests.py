@@ -1362,5 +1362,120 @@ def _():
     EllesmereUI = nil; NS.Print = p0
     """
 
+# ---------------------------------------------------------------------------------------------
+# Talent specs (2.8.0): Primary and Secondary talents each have their own rules
+# ---------------------------------------------------------------------------------------------
+
+@test("talent specs (2.8.0): your bars follow the active spec's list; Secondary starts empty; a swap switches lists and says so")
+def _():
+    """
+    SPEC = 1
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return SPEC end }
+    GetNumSpecGroups = function() return 2 end
+    wipe(NS.db.rules)
+    local said = {}
+    local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
+    MOCK.targetDebuffs = {}
+    MOCK.Rule({ spell = "Flame Shock", auras = { { kind = "debuff", unit = "target", name = "Flame Shock", mode = "missing" } } })
+    assert(NS.HasDualSpec() and NS.ActiveSpec() == 1)
+    assert(NS.char.rules2 == nil, "Secondary's list is made only when needed")
+    MOCK.Fire("PLAYER_LOGIN")
+    G.Update(); assert(MOCK.Glow("ActionButton3") == "glow", "Primary's rule glows")
+    SPEC = 2; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+    G.Update(); assert(MOCK.Glow("ActionButton3") == "", "Secondary has no rules: nothing glows")
+    assert(#NS.ActiveRules() == 0 and #NS.char.rules == 1, "Primary's list kept")
+    assert(said[#said]:find("Secondary talents", 1, true) and said[#said]:find("0 rules", 1, true), tostring(said[#said]))
+    MOCK.Rule({ spell = "Earth Shock", auras = {} })
+    assert(#NS.char.rules2 == 1 and #NS.char.rules == 1, "a rule added on Secondary goes to its list")
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton3") == "", "Secondary's rule glows")
+    SPEC = 1; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+    G.Update(); assert(MOCK.Glow("ActionButton3") == "glow" and MOCK.Glow("ActionButton4") == "", "back on Primary")
+    local n = #said; MOCK.Fire("PLAYER_TALENT_UPDATE"); assert(#said == n, "no swap: nothing said")
+    NS.Print = p0
+    """
+
+@test("talent specs (2.8.0): looking at the other spec's list - your bars and Rule rows still follow the active one")
+def _():
+    """
+    SPEC = 1
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return SPEC end }
+    GetNumSpecGroups = function() return 2 end
+    wipe(NS.db.rules)
+    MOCK.targetDebuffs = {}
+    local a = MOCK.Rule({ spell = "Lightning Bolt", auras = {} })
+    local b = MOCK.Rule({ spell = "Flame Shock", auras = { { kind = "rule", rule = a.id, mode = "present" } } })
+    NS.viewSpec = 2
+    assert(NS.db.rules == NS.char.rules2 and #NS.db.rules == 0, "the Rules tab's list")
+    assert(not NS.ViewingActive())
+    MOCK.Rule({ spell = "Earth Shock", auras = {} })
+    G.Update()
+    assert(MOCK.Glow("ActionButton2") == "glow" and MOCK.Glow("ActionButton3") == "glow", "Primary's rules still glow (Rule row found)")
+    assert(MOCK.Glow("ActionButton4") == "", "Secondary's rule doesn't")
+    assert(NS.Check.Untracked ~= nil)
+    NS.viewSpec = nil
+    assert(NS.db.rules == NS.char.rules)
+    """
+
+@test("talent specs (2.8.0): the rule window saves into its own spec's list, even after a swap; the switch and status say which")
+def _():
+    """
+    SPEC = 1
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return SPEC end }
+    GetNumSpecGroups = function() return 2 end
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    wipe(NS.db.rules)
+    MOCK.Fire("PLAYER_LOGIN")
+    local p0 = NS.Print; NS.Print = function() end
+    local w = NS.OpenOptions()
+    assert(w and w._shown)
+    NS.viewSpec = 2
+    w.Refresh()
+    local r = NS.NewRule(); r.spell = "Earth Shock"
+    NS.OpenRuleEditor(r)
+    assert(G.preview == nil, "a Secondary rule doesn't preview on Primary bars")
+    _G.ProcThisRuleEditor._scripts.OnUpdate(_G.ProcThisRuleEditor, 1)
+    -- swap to Secondary while it's open, then Apply
+    SPEC = 2; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+    assert(G.preview ~= nil, "now it does")
+    _G.ProcThisRuleEditor.apply._scripts.OnClick(_G.ProcThisRuleEditor.apply, "LeftButton")
+    assert(#NS.char.rules2 == 1 and NS.char.rules2[1].spell == "Earth Shock" and #NS.char.rules == 0, "saved to Secondary")
+    -- the window closed: the next swap shows the new active list
+    SPEC = 1; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+    assert(NS.viewSpec == nil and NS.db.rules == NS.char.rules)
+    w:Hide(); NS.Print = p0
+    """
+
+@test("talent specs (2.8.0): copy from - each spec's list on its own, this character's other one too; old saves load")
+def _():
+    """
+    SPEC = 1
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return SPEC end }
+    GetNumSpecGroups = function() return 2 end
+    wipe(NS.db.rules)
+    MOCK.Rule({ spell = "Flame Shock", auras = {} })
+    ProcThisDB.chars["Alt-Realm"] = { rules = { { id = 900, spell = "Purge", auras = {} } }, rules2 = { { id = 901, spell = "Healing Wave", auras = {} } } }
+    NS.viewSpec = 2
+    local list = NS.OtherCharacters()
+    assert(list[1][1] == NS.CharKey() and list[1][2]:find("This character, Primary talents (1)", 1, true), list[1][2])
+    local keys = {}
+    for _, o in ipairs(list) do keys[o[1]] = o[2] end
+    assert(keys["Alt-Realm"]:find("Primary talents", 1, true) and keys["Alt-Realm|2"]:find("Secondary talents", 1, true))
+    assert(NS.RulesOf("Alt-Realm|2")[1].spell == "Healing Wave" and NS.RulesOf("Alt-Realm")[1].spell == "Purge")
+    local n = NS.AddRuleCopies(NS.RulesOf(NS.CharKey()))
+    assert(n == 1 and #NS.char.rules2 == 1 and NS.char.rules2[1].spell == "Flame Shock" and NS.char.rules2[1].id ~= NS.char.rules[1].id)
+    NS.viewSpec = nil
+    -- ids stay unique across both lists
+    NS.char.rules2[1].id = NS.char.rules[1].id
+    NS.EnsureRuleIds()
+    assert(NS.char.rules2[1].id ~= NS.char.rules[1].id)
+    """
+
+@test("talent specs (2.8.0): no dual spec - one list, as before; no C_SpecializationInfo is Primary")
+def _():
+    """
+    assert(NS.ActiveSpec() == 1 and not NS.HasDualSpec())
+    assert(NS.db.rules == NS.char.rules and NS.ActiveRules() == NS.char.rules)
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

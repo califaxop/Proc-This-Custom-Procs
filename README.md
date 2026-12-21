@@ -12,7 +12,7 @@ Pick a spell, set your conditions, and Proc This! puts Blizzard's own proc glow 
 - **Spell usable:** glow while another spell is usable, or isn't (on cooldown, not enough mana): Earth Shock while Flame Shock is not usable.
 - **Instant cast:** glow while a spell is instant (or isn't): Maelstrom Weapon at 5, Nature's Swiftness, Presence of Mind, Shadow Trance and more.
 - **Health, mana, combo points, rage & energy:** compare with >, >=, <, <= or =, e.g. Healing Wave when your target's health is < 40%, Evocation when your mana is < 20%, Eviscerate at >= 5 combo points, Sinister Strike at >= 45 energy. Works in combat too: when the game hides the number, it checks it for you.
-- **Rules per character:** each character has its own rules; copy another character's in Settings.
+- **Rules per character and talent spec:** each character has its own rules, and with dual specialization each talent spec its own list; copy another character's (or the other spec's) in Settings.
 - **Rules that depend on rules:** glow while another of your rules is active, or isn't, e.g. Earth Shock while your Flame Shock rule is inactive.
 - **Each rule its own look:** colour (Blizzard's gold, red, green, blue... or any colour you pick), how it starts, steady or pulsing, size and intensity. A "Use for all rules" button copies one rule's look to every rule.
 - **Extra checks:** being hit in melee, castable, off cooldown, not stunned, in combat, proc flagged.
@@ -54,6 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.8.0:** We've added rules for each talent spec: Primary and Secondary talents each have their own list, and your bars switch with your talents
 - **2.7.2:** We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: Center CDM Tracked Buffs and Hide icons and bars now turn themselves off while FlareUI's or EllesmereUI's Cooldown Manager is on
 - **2.7.1:** We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **2.7.0:** We've added Friendly Target and Enemy Target (click Any Target in a condition): the row holds only while your target is friendly, or one you can attack. Target is now called Any Target (friendly or enemy); your rules don't change. For example, Holy Shock glows while a friendly target is below 50% health.

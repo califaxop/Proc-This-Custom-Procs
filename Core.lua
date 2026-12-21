@@ -140,14 +140,18 @@ function ns.NewRuleId()
 end
 function ns.EnsureRuleIds()
   local seen = {}
-  for _, r in ipairs(ns.db and ns.db.rules or {}) do
-    if r.id == nil or seen[r.id] then r.id = ns.NewRuleId() end
-    seen[r.id] = true
-    if r.id > (ProcThisDB.nextRuleId or 0) then ProcThisDB.nextRuleId = r.id end
+  -- (2.8.0: both talent specs' lists; ids stay unique across them)
+  for _, list in ipairs({ ns.char and ns.char.rules or {}, ns.char and ns.char.rules2 or {} }) do
+    for _, r in ipairs(list) do
+      if r.id == nil or seen[r.id] then r.id = ns.NewRuleId() end
+      seen[r.id] = true
+      if r.id > (ProcThisDB.nextRuleId or 0) then ProcThisDB.nextRuleId = r.id end
+    end
   end
 end
-function ns.RuleById(id)
-  for i, r in ipairs(ns.db and ns.db.rules or {}) do if r.id == id then return r, i end end
+-- a rule by id, in a list (default: the list you're looking at, ns.db.rules)
+function ns.RuleById(id, list)
+  for i, r in ipairs(list or (ns.db and ns.db.rules) or {}) do if r.id == id then return r, i end end
 end
 -- does rule x need rule r, through its Rule rows (at any depth)? (then r can't use x: a loop)
 function ns.DependsOn(x, r, seen)
@@ -171,7 +175,10 @@ function ns.RuleLabel(r)
   if r.rank == "max" then name = name .. " (Max rank)"
   elseif r.rank then name = format("%s (Rank %d)", name, r.rank) end
   local n, idx = 0, nil
-  for i, x in ipairs(ns.db.rules) do
+  -- (2.8.0: numbered in its own talent spec's list)
+  local list = ns.db.rules
+  if not ns.RuleById(r.id, list) and ns.RuleById(r.id, ns.ActiveRules()) then list = ns.ActiveRules() end
+  for i, x in ipairs(list) do
     if not named(x) and (ns.RuleSpellName(x) or "") == (spell or "") and x.rank == r.rank then n = n + 1 end
     if x == r then idx = i end
   end
@@ -274,7 +281,39 @@ end
 ---------------------------------------------------------------------------
 -- Rules belong to each character (ProcThisDB.chars["Name-Realm"].rules); settings are shared.
 -- ns.db reads and writes ProcThisDB, except ns.db.rules: this character's list.
+-- (2.8.0) Each talent spec has its own list: Primary talents keep .rules (as before, so an older
+-- Proc This! still reads them), Secondary talents .rules2 (empty until you add rules). Your bars
+-- follow the active spec's list (ns.ActiveRules); ns.db.rules is the list you're looking at in the
+-- Rules tab (ns.viewSpec; nil: the active one).
 ---------------------------------------------------------------------------
+ns.SPEC_NAMES = { "Primary", "Secondary" }
+-- your active talent spec: 1 (Primary) or 2 (Secondary)
+function ns.ActiveSpec()
+  if not ns.API then return 1 end
+  local ok, g = ns.API.Call("ActiveSpecGroup")
+  if ok and ns.Readable(g) and g == 2 then return 2 end
+  return 1
+end
+-- is dual specialization unlocked? (or Secondary already has rules: they stay reachable)
+function ns.HasDualSpec()
+  local ok, n
+  if ns.API then ok, n = ns.API.Call("NumSpecGroups") end
+  if ok and ns.Readable(n) and type(n) == "number" and n > 1 then return true end
+  return ns.char ~= nil and #(ns.char.rules2 or {}) > 0
+end
+-- a spec's list (Secondary's made when first asked for)
+function ns.SpecRules(spec)
+  local me = ns.char
+  if not me then return {} end
+  if spec == 2 then me.rules2 = me.rules2 or {}; return me.rules2 end
+  me.rules = me.rules or {}
+  return me.rules
+end
+ns.viewSpec = nil
+function ns.ViewSpec() return ns.viewSpec or ns.ActiveSpec() end
+function ns.ActiveRules() return ns.SpecRules(ns.ActiveSpec()) end
+-- is the list you're looking at the one your bars follow?
+function ns.ViewingActive() return ns.ViewSpec() == ns.ActiveSpec() end
 function ns.CharKey()
   local name = UnitName and UnitName("player") or "?"
   local realm = GetRealmName and GetRealmName() or ""
@@ -293,7 +332,10 @@ function ns.LoadDB()
   end
   MigrateRules(ProcThisDB.sharedRules)
   for _, c in pairs(ProcThisDB.chars) do
-    if type(c) == "table" then c.rules = c.rules or {}; MigrateRules(c.rules) end
+    if type(c) == "table" then
+      c.rules = c.rules or {}; MigrateRules(c.rules)
+      if type(c.rules2) == "table" then MigrateRules(c.rules2) else c.rules2 = nil end
+    end
   end
   local key = ns.CharKey()
   local me = ProcThisDB.chars[key]
@@ -302,8 +344,12 @@ function ns.LoadDB()
   me.name = UnitName and UnitName("player") or me.name
   ns.char = me
   ns.db = setmetatable({}, {
-    __index = function(_, k) if k == "rules" then return ns.char.rules end return ProcThisDB[k] end,
-    __newindex = function(_, k, v) if k == "rules" then ns.char.rules = v else ProcThisDB[k] = v end end,
+    __index = function(_, k) if k == "rules" then return ns.SpecRules(ns.ViewSpec()) end return ProcThisDB[k] end,
+    __newindex = function(_, k, v)
+      if k ~= "rules" then ProcThisDB[k] = v
+      elseif ns.ViewSpec() == 2 then ns.char.rules2 = v
+      else ns.char.rules = v end
+    end,
   })
   ns.EnsureRuleIds()
 end
@@ -432,14 +478,27 @@ function ns.SetUpCharacter(final)
 end
 
 -- Other characters with rules, for "Copy rules from": { { key, label, count } }, sorted
+-- (2.8.0: each talent spec's list on its own, "Name-Realm" for Primary, "Name-Realm|2" for
+-- Secondary; this character's other spec too, never the list you're looking at)
 function ns.OtherCharacters()
-  local out = {}
+  local out, mine = {}, {}
   for key, c in pairs(ProcThisDB.chars or {}) do
-    if type(c) == "table" and c ~= ns.char and #(c.rules or {}) > 0 then
-      out[#out + 1] = { key, format("%s (%d)", key, #c.rules), #c.rules }
+    if type(c) == "table" then
+      local n1, n2 = #(c.rules or {}), #(c.rules2 or {})
+      local me = c == ns.char
+      local function add(spec, n)
+        if n == 0 or (me and spec == ns.ViewSpec()) then return end
+        local who = me and "This character" or key
+        local label = (n2 > 0 or spec == 2 or me) and format("%s, %s talents (%d)", who, ns.SPEC_NAMES[spec], n)
+          or format("%s (%d)", key, n)
+        local e = { spec == 2 and (key .. "|2") or key, label, n }
+        if me then mine[#mine + 1] = e else out[#out + 1] = e end
+      end
+      add(1, n1); add(2, n2)
     end
   end
   table.sort(out, function(x, y) return x[1] < y[1] end)
+  for i, e in ipairs(mine) do table.insert(out, i, e) end
   if ProcThisDB.sharedRules and #ProcThisDB.sharedRules > 0 then
     out[#out + 1] = { "*shared", format("Shared list before 1.15.0 (%d)", #ProcThisDB.sharedRules), #ProcThisDB.sharedRules }
   end
@@ -447,8 +506,11 @@ function ns.OtherCharacters()
 end
 function ns.RulesOf(key)
   if key == "*shared" then return ProcThisDB.sharedRules end
-  local c = ProcThisDB.chars and ProcThisDB.chars[key]
-  return type(c) == "table" and c.rules or nil
+  local name, spec = tostring(key):match("^(.*)|(2)$")
+  local c = ProcThisDB.chars and ProcThisDB.chars[name or key]
+  if type(c) ~= "table" then return nil end
+  if spec then return c.rules2 end
+  return c.rules
 end
 
 ---------------------------------------------------------------------------

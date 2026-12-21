@@ -55,6 +55,14 @@ test or read it. `issecretvalue(v)` says whether it is.
 | `GetComboPoints("player", "target")` | → number | can be hidden | combo points | In use |
 | `UNIT_COMBAT` (unit, action, descriptor, amount, school) | event | fields can be hidden (then counted as melee, and as a hit) | "Being hit in melee"; hits that may use up a charged buff | In use |
 
+## Talents
+
+| API | Signature | Secret when | Use | Status |
+|---|---|---|---|---|
+| `C_SpecializationInfo.GetActiveSpecGroup()` (older: `GetActiveTalentGroup`) | → 1 (Primary) or 2 (Secondary) | `AllowedWhenUntainted` (docs) | which talent spec's rules your bars follow (2.8.0); anything else reads as Primary | Docs (Forever's own talent frame calls it) |
+| `GetNumSpecGroups()` (older: `GetNumTalentGroups`) | → 1 or 2 | — | dual specialization unlocked: the Rules for switch | Docs (Forever's talent frame: `GetNumSpecGroups() > 1`) |
+| `ACTIVE_TALENT_GROUP_CHANGED` (curr, prev), `PLAYER_TALENT_UPDATE` | events | — | a spec swap: switch lists | Docs |
+
 ## Glow
 
 | API | Use | Status |
