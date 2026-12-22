@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
+  { "2.9.0", {
+    "We've added Totem and Pet conditions. [Totem] [Searing Totem] [Inactive] glows while that totem isn't down (any rank), or name an element (Fire, Earth, Water, Air) for any totem in its slot; in combat, when the game hides your totems from addons, Proc This! reads Blizzard's totem frame by your player frame instead. [Pet] [Inactive] glows while you have no pet, or it's dead.",
+  } },
   { "2.8.0", {
     "We've added rules for each talent spec: with dual specialization, Primary and Secondary talents each have their own list, and your bars switch with your talents. Your rules stay with Primary; Secondary starts empty. Rules > Rules for shows either list to edit, and Settings > Copy from copies rules from one to the other.",
   } },

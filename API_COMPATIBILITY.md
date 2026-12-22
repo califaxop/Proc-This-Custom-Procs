@@ -63,6 +63,15 @@ test or read it. `issecretvalue(v)` says whether it is.
 | `GetNumSpecGroups()` (older: `GetNumTalentGroups`) | → 1 or 2 | — | dual specialization unlocked: the Rules for switch | Docs (Forever's talent frame: `GetNumSpecGroups() > 1`) |
 | `ACTIVE_TALENT_GROUP_CHANGED` (curr, prev), `PLAYER_TALENT_UPDATE` | events | — | a spec swap: switch lists | Docs |
 
+## Totems and pets
+
+| API | Signature | Secret when | Use | Status |
+|---|---|---|---|---|
+| `GetTotemInfo(slot)`, `GetNumTotemSlots()` | → haveTotem, name, startTime, duration, icon, modRate, spellID | `SecretWhenTotemSlotSecret`: combat and other addon restrictions (docs) | Totem rows while readable; learns each totem's slot and icon | Docs |
+| `TotemFrame.totemPool:EnumerateActive()`: each button's `IsShown()`, `.slot`, `.Icon.Texture:GetTexture()` | Blizzard's totem frame (Blizzard_UnitFrame, loaded on Forever) | not hidden | Totem rows when `GetTotemInfo` is hidden: shown buttons only (a hidden one keeps an old icon) | Verified in game (one Searing Totem: slot 1 shown, icon 135825, nothing hidden; slot 4 hidden with a stale 135825) |
+| `PLAYER_TOTEM_UPDATE` (slot) | event | — | update Totem rows | Docs |
+| `UnitExists("pet")`, `UnitIsDeadOrGhost("pet")`, `UNIT_PET` | → bool | not marked | Pet rows; hidden → "can't tell" | Docs |
+
 ## Glow
 
 | API | Use | Status |

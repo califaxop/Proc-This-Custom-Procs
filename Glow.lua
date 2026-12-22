@@ -527,6 +527,31 @@ function G.CheckAura(rule, a)
     if a.mode ~= "missing" then return st, why, gs end
     return R.Not(st, why, gs, InvertGate, format("%s is usable", sp))
   end
+  if a.kind == "totem" then
+    -- (2.9.0) "Totem X (or any Fire totem...) is down / isn't"
+    local tn = ns.AuraName(rule, a)
+    if not tn then return R.UNKNOWN, "name the totem" end
+    local has, how, detail = S.Totem(tn)
+    if has == nil then return R.UNKNOWN, format("%s: can't tell (%s)", tn, detail or "?") end
+    local est = (how == "estimate") and format(" (estimate: %s)", detail or "?") or ""
+    if a.mode == "missing" then
+      if has then return R.FALSE, format("%s is down%s", tn, est) end
+      return R.TRUE
+    end
+    if not has then return R.FALSE, format("%s isn't down", tn) end
+    return R.TRUE
+  end
+  if a.kind == "pet" then
+    -- (2.9.0) "Your pet is out (and alive) / isn't"
+    local has, _, detail = S.Pet()
+    if has == nil then return R.UNKNOWN, format("your pet: can't tell (%s)", detail or "?") end
+    if a.mode == "missing" then
+      if has then return R.FALSE, "your pet is out" end
+      return R.TRUE
+    end
+    if not has then return R.FALSE, detail or "no pet" end
+    return R.TRUE
+  end
   if a.kind == "instant" then
     -- "Spell X is (not) instant cast": from its current cast time
     local sp = ns.AuraName(rule, a)
@@ -859,10 +884,12 @@ function G.Init()
     "LOSS_OF_CONTROL_ADDED", "LOSS_OF_CONTROL_UPDATE",
     "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "PLAYER_TARGET_CHANGED", "COMBO_TARGET_CHANGED",
     "MODIFIER_STATE_CHANGED", "ADDON_LOADED", "BAG_UPDATE_COOLDOWN",
-    "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do -- (2.8.0: a talent spec swap: its own rules) -- (a macro with [mod] conditions shows another spell)
+    "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
+    "PLAYER_TOTEM_UPDATE" }) do -- (2.9.0: Totem rows) -- (2.8.0: a talent spec swap: its own rules) -- (a macro with [mod] conditions shows another spell)
     pcall(ev.RegisterEvent, ev, e)
   end
-  for _, e in ipairs({ "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_COMBAT", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" }) do
+  for _, e in ipairs({ "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_COMBAT", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED",
+    "UNIT_PET" }) do -- (2.9.0: Pet rows)
     pcall(ev.RegisterUnitEvent, ev, e, "player")
   end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player", "target")

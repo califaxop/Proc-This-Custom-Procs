@@ -44,6 +44,10 @@ local FORMS = {
   { "ComboPoints", "GetComboPoints" },
   { "PowerSecrecy", "C_Secrets.GetPowerTypeSecrecy" },
   { "PowerSecret", "C_Secrets.ShouldUnitPowerBeSecret" },
+  -- totems and pets (2.9.0)
+  { "TotemInfo", "GetTotemInfo" },
+  { "NumTotemSlots", "GetNumTotemSlots" },
+  { "UnitExists", "UnitExists" },
   -- talents (2.8.0: each talent spec's own rules)
   { "ActiveSpecGroup", "C_SpecializationInfo.GetActiveSpecGroup", "GetActiveTalentGroup" },
   { "NumSpecGroups", "GetNumSpecGroups", "GetNumTalentGroups" },

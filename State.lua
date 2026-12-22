@@ -613,6 +613,102 @@ function S.Ready(name, item)
   return R.FALSE, "on cooldown"
 end
 
+---------------------------------------------------------------------------
+-- Totems (2.9.0): [Totem] [Searing Totem] [Active / Inactive], or an element (Fire, Earth, Water,
+-- Air: any totem in that slot). Read from the game's totem slots (GetTotemInfo) while it shows
+-- them; in combat it hides them from addons, and Blizzard's own totem frame by your player frame
+-- (TotemFrame: it can read them) is read instead: its shown buttons, each with its slot and icon
+-- (checked in game: readable in combat; a hidden button keeps an old icon, so only shown ones
+-- count). Which totem an icon is: learned from the slots when readable, else the spell's own icon;
+-- with the icon hidden too, the last totem you cast for that slot (an estimate).
+---------------------------------------------------------------------------
+S.ELEMENTS = { "Fire", "Earth", "Water", "Air" }   -- the shaman's totem slots 1-4
+-- a totem's name without its rank ("Searing Totem V", "Searing Totem (Rank 5)": "searing totem")
+function S.TotemBase(n)
+  if type(n) ~= "string" then return nil end
+  n = strtrim(n):gsub("%s*%(?[Rr]ank %d+%)?$", ""):gsub("%s+[IVXL]+$", "")
+  return n:lower()
+end
+-- an element name ("Fire", "Fire Totem", "Fire totems") -> its slot
+function S.ElementSlot(n)
+  local b = S.TotemBase(n)
+  if not b then return nil end
+  b = b:gsub("^any%s+", ""):gsub("%s+totems?$", "")
+  for i, e in ipairs(S.ELEMENTS) do if b == e:lower() then return i end end
+end
+local lastTotem = {}   -- [slot] = the base name of the last totem you cast for it
+local function TotemMem()
+  ns.db.totems = ns.db.totems or { slots = {}, icons = {} }   -- learned: [base] = slot, [base] = icon
+  return ns.db.totems
+end
+function S.OnTotemCast(name)
+  local b = S.TotemBase(name)
+  local slot = b and ns.db and TotemMem().slots[b]
+  if slot then lastTotem[slot] = b end
+end
+local function NumSlots()
+  local ok, n = API.Call("NumTotemSlots")
+  if ok and Readable(n) and type(n) == "number" and n > 0 then return math.min(n, 8) end
+  return 4
+end
+-- is it down? true / false, how ("exact", "frame", "estimate"), detail; nil, "unknown", why
+function S.Totem(name)
+  local want, wantSlot = S.TotemBase(name), S.ElementSlot(name)
+  if not want then return nil, "unknown", "name the totem" end
+  local mem = TotemMem()
+  -- the game's totem slots, while readable
+  if API.Has("TotemInfo") then
+    local readable, found = true, false
+    for slot = 1, NumSlots() do
+      local ok, have, tname, _, dur, icon = API.Call("TotemInfo", slot)
+      if not ok or not (Readable(have) and Readable(tname) and Readable(dur)) then readable = false; break end
+      local up = have and type(dur) == "number" and dur > 0
+      local b = up and S.TotemBase(tname)
+      if b and b ~= "" then
+        mem.slots[b] = slot; lastTotem[slot] = b
+        if Readable(icon) and icon then mem.icons[b] = icon end
+      end
+      if up and (slot == wantSlot or b == want) then found = true end
+    end
+    if readable then return found, "exact" end
+  end
+  -- Blizzard's totem frame
+  local tf = _G.TotemFrame
+  local pool = type(tf) == "table" and tf.totemPool
+  if not (pool and pool.EnumerateActive) then return nil, "unknown", "the game hides your totems, and its totem frame isn't there" end
+  local wantIcon = mem.icons[want] or (not wantSlot and ns.SpellIcon(name)) or nil
+  local found, guessed, blind = false, false, false
+  local ok, err = pcall(function()
+    for b in pool:EnumerateActive() do
+      local shown, slot = b:IsShown(), b.slot
+      if Readable(shown) and shown and Readable(slot) then
+        if slot == wantSlot then found = true
+        elseif not wantSlot then
+          local tex = b.Icon and b.Icon.Texture and b.Icon.Texture.GetTexture and b.Icon.Texture:GetTexture()
+          if Readable(tex) and tex then
+            if wantIcon and tex == wantIcon then found = true end
+          elseif lastTotem[slot] == want then found, guessed = true, true
+          else blind = true end
+        end
+      end
+    end
+  end)
+  if not ok then return nil, "unknown", "its totem frame couldn't be read" end
+  if found then return true, guessed and "estimate" or "frame", guessed and "the last one you cast for its slot" or nil end
+  if blind and mem.slots[want] == nil then return nil, "unknown", "which totem it is is hidden (cast it once out of combat)" end
+  return false, "frame"
+end
+
+-- Your pet (2.9.0): [Pet] [Active / Inactive]. Active: you have one and it's alive.
+function S.Pet()
+  local ok, e = API.Call("UnitExists", "pet")
+  if not ok or not Readable(e) then return nil, "unknown", "the game hides it" end
+  if not e then return false, "exact", "no pet" end
+  local okD, dead = API.Call("Dead", "pet")
+  if okD and Readable(dead) and dead then return false, "exact", "your pet is dead" end
+  return true, "exact"
+end
+
 -- You have control of your character (not stunned, feared, charmed...).
 function S.HasControl()
   local ok, v = API.Call("FullControl")
@@ -647,6 +743,7 @@ function S.Flagged(name) return flagged[name] and true or false end
 function S.OnCast(spellID, castGUID)
   local n = Readable(spellID) and ns.SpellName(spellID)
   if not n then return end
+  S.OnTotemCast(n)
   local to = Readable(castGUID) and castGUID and sent[castGUID]
   if to then sent[castGUID] = nil; nSent = nSent - 1 end
   -- the target it went to: as sent (a "current" target counts only if you haven't changed target)

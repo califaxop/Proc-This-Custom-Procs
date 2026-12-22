@@ -106,7 +106,8 @@ local CHECKS = {
 -- saved as unit = "target", reaction = "friend" / "enemy")
 local UNITS = { { "player", "Self" }, { "target", "Any Target" }, { "friend", "Friendly Target" }, { "enemy", "Enemy Target" } }
 local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
-  { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" } }
+  { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" },
+  { "totem", "Totem" }, { "pet", "Pet" } } -- (2.9.0)
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
 local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
@@ -276,7 +277,7 @@ local function BuildEditor(p)
       end }, refresh,
       "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to switch; right-click to go back.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), or Rule (another of your rules is active, or isn't). Click to switch; right-click to go back.")
+      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air) or Pet (your pet is out and alive). Click to switch; right-click to go back.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
     row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to switch.")
     -- for Spell rows, after the spell: usable now or not
@@ -365,18 +366,20 @@ local function BuildEditor(p)
       if (a.kind == "rage" or a.kind == "energy") and not a.pct then a.pct = 50 end
       for _, w in ipairs({ row.unit, row.imode, row.umode, row.rmode, row.kind, row.mode, row.name, row.mine, row.dur, row.charges, row.usedBy, row.op, row.pct, row.ruleSel }) do w.Refresh() end
       local spellRow = a.kind == "usable"
-      local instant = a.kind == "instant" or spellRow -- (laid out alike: [Kind] [Spell] [State])
+      local pet = a.kind == "pet" -- (2.9.0: [Pet] [State])
+      local instant = a.kind == "instant" or spellRow or a.kind == "totem" -- (laid out alike: [Kind] [Spell] [State])
       local health = a.kind == "health" or a.kind == "mana" or power -- (a row that compares a number)
       row.pctSign:SetText(POWER_UNIT[a.kind] or "%")
-      row.unit:SetShown(not instant and not isRule and not power); row.mode:SetShown(not instant and not health and not isRule)
+      row.unit:SetShown(not instant and not isRule and not power and not pet); row.mode:SetShown(not instant and not health and not isRule and not pet)
       row.name:SetWidth(instant and 150 or 116)
-      row.imode:SetShown(instant and not spellRow); row.umode:SetShown(spellRow); row.rmode:SetShown(isRule)
+      row.imode:SetShown((instant and not spellRow) or pet); row.umode:SetShown(spellRow); row.rmode:SetShown(isRule)
       row.op:SetShown(health); row.pct:SetShown(health); row.pctSign:SetShown(health)
       row.ruleSel:SetShown(isRule)
-      row.name:SetShown(not health and not isRule)
+      row.name:SetShown(not health and not isRule and not pet)
       -- [Kind] [Who] [What] [State], left to right (the dot and the remove button after)
       local chain
       if isRule then chain = { row.kind, row.ruleSel, row.rmode }
+      elseif pet then chain = { row.kind, row.imode }
       elseif spellRow then chain = { row.kind, row.name, row.umode }
       elseif instant then chain = { row.kind, row.name, row.imode }
       elseif power then chain = { row.kind, row.op, row.pct, row.pctSign }
@@ -389,7 +392,7 @@ local function BuildEditor(p)
       end
       row.dot:ClearAllPoints()
       row.dot:SetPoint("LEFT", chain[#chain], "RIGHT", 10, 0)
-      row.dot:SetShown(not instant and not health and not isRule) -- these need no Cooldown Manager
+      row.dot:SetShown(not instant and not health and not isRule and not pet) -- these need no Cooldown Manager
       local tdebuff = a.unit == "target" and a.kind == "debuff"
       for _, w in ipairs(row.extra) do w:SetShown(tdebuff) end
       local an = ns.AuraName(r, a)
@@ -600,6 +603,16 @@ local function BuildEditor(p)
           or (why == "none" and "no target") or (why == "nomana" and "no mana")
           or "|cffffd200hidden: the game decides|r"
         lines[#lines + 1] = format("%s: %s (glows at %s %d%%)", who, now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 40)
+      elseif an and a.kind == "totem" then
+        local has, how, detail = ns.State.Totem(an)
+        lines[#lines + 1] = format("%s: %s%s", an, has == nil and ("|cffffd200can't tell|r (" .. (detail or "?") .. ")")
+          or (has and "|cff60ff60down|r" or "not down"),
+          has ~= nil and format(" (%s)", how == "exact" and "read directly" or how == "frame" and "from the totem frame"
+            or ("estimate: " .. (detail or "?"))) or "")
+      elseif a.kind == "pet" then
+        local has, _, detail = ns.State.Pet()
+        lines[#lines + 1] = "Your pet: " .. (has == nil and ("|cffffd200can't tell|r (" .. (detail or "?") .. ")")
+          or (has and "|cff60ff60out|r" or (detail or "no pet")))
       elseif an and a.kind == "usable" then
         local st, why = ns.Result.All({ { ns.State.Usable(an) }, { ns.State.Ready(an) } })
         lines[#lines + 1] = format("%s: %s", an, st == ns.Result.TRUE and "|cff60ff60usable now|r"
@@ -990,6 +1003,8 @@ local function PageHelp(p, R)
   para("Health and Mana rows: yours or your target's, compared with a %: > (more than), >= (at least), < (less than), <= (at most) or = (exactly). Example: Healing Wave glows while your target's health is < 40%; Evocation while your mana is < 20%. When the game hides the value (health in combat, your mana always), the game itself checks it against your % and switches the glow: Proc This! never sees the number. A dead target, or one without mana, never counts.", true)
   para("Combo Points, Rage and Energy rows: yours, compared with an amount the same way. Example: Eviscerate glows while your combo points are >= 5, or = 3; Sinister Strike while your energy is >= 45. Combo points are always readable; when the game hides rage or energy (in combat), the game itself checks them.", true)
   para("Instant Cast rows: the spell is instant cast right now, from its cast time (readable in combat). Covers Maelstrom Weapon at 5 stacks, Nature's Swiftness, Presence of Mind, Shadow Trance and the like. Example: Lightning Bolt glows while Lightning Bolt is instant. /pt spell <spell> shows a spell's cast time.", true)
+  para("Totem rows: a totem of yours is down (Active) or isn't (Inactive): name the totem (any rank), or an element for any totem in its slot: Fire, Earth, Water or Air. Example: Searing Totem glows while [Totem] [Fire] [Inactive]. In combat the game hides your totems from addons, so Proc This! reads Blizzard's totem frame by your player frame instead.", true)
+  para("Pet rows: your pet is out and alive (Active), or isn't (Inactive: none, or dead). Example: Revive Pet glows while [Pet] [Inactive].", true)
   para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
   para("With dual specialization, each talent spec has its own list: Primary talents keep the rules you had, Secondary talents start empty. Your bars follow the active spec's rules and switch when you do. Rules > Rules for shows either list to edit; Settings > Copy from copies rules from one to the other.", true)

@@ -1477,5 +1477,86 @@ def _():
     assert(NS.db.rules == NS.char.rules and NS.ActiveRules() == NS.char.rules)
     """
 
+# ---------------------------------------------------------------------------------------------
+# Totems and pets (2.9.0)
+# ---------------------------------------------------------------------------------------------
+@test("totem (2.9.0): read from the totem slots while readable - by name (any rank) or element; an empty slot isn't down")
+def _():
+    """
+    TOTEMS = { [1] = { true, "Searing Totem V", 90, 55, 135825 } }
+    GetTotemInfo = function(slot) local t = TOTEMS[slot]; if t then return t[1], t[2], t[3], t[4], t[5] end return false, "", 0, 0, nil end
+    GetNumTotemSlots = function() return 4 end
+    assert(S.TotemBase("Searing Totem V") == "searing totem" and S.TotemBase("Searing Totem (Rank 5)") == "searing totem")
+    assert(S.ElementSlot("Fire") == 1 and S.ElementSlot("air totem") == 4 and S.ElementSlot("Searing Totem") == nil)
+    assert(S.Totem("Searing Totem") == true and S.Totem("Magma Totem") == false)
+    assert(S.Totem("Fire") == true and S.Totem("Water") == false)
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Flame Shock", auras = { { kind = "totem", name = "Searing Totem", mode = "missing" } } })
+    assert(Eval(r) == R.FALSE, "Searing Totem is down")
+    TOTEMS[1] = { true, "Searing Totem V", 90, 0, 135825 }   -- (ran out: duration 0)
+    assert(Eval(r) == R.TRUE)
+    TOTEMS[1] = nil
+    G.Update(); assert(MOCK.Glow("ActionButton3") == "glow")
+    assert(NS.db.totems.slots["searing totem"] == 1 and NS.db.totems.icons["searing totem"] == 135825, "learned")
+    """
+
+@test("totem (2.9.0): hidden in combat - Blizzard's totem frame (shown buttons only), its icon; else the last cast; else can't tell")
+def _():
+    """
+    GetTotemInfo = function(slot) return MOCK.Secret(true), MOCK.Secret("x"), 0, MOCK.Secret(5), MOCK.Secret(1) end
+    local function button(slot, shown, tex)
+      return { slot = slot, IsShown = function() return shown end, Icon = { Texture = { GetTexture = function() return tex end } } }
+    end
+    local list = {}
+    TotemFrame = { totemPool = { EnumerateActive = function() local i = 0 return function() i = i + 1 return list[i] end end } }
+    NS.db.totems = { slots = { ["searing totem"] = 1, ["windfury totem"] = 4 }, icons = { ["searing totem"] = 135825 } }
+    list = { button(4, false, 135825), button(1, true, 135825) }
+    local has, how = S.Totem("Searing Totem")
+    assert(has == true and how == "frame", tostring(has) .. " " .. tostring(how))
+    assert(S.Totem("Fire") == true and S.Totem("Air") == false, "a hidden button with an old icon doesn't count")
+    assert(S.Totem("Magma Totem") == false)
+    -- its icon hidden too: the last totem you cast for that slot
+    list = { button(4, true, MOCK.Secret(1)) }
+    assert(S.Totem("Windfury Totem") == false, "not cast: unknown which")
+    S.OnTotemCast("Windfury Totem")
+    local h2, how2 = S.Totem("Windfury Totem")
+    assert(h2 == true and how2 == "estimate")
+    assert(S.Totem("Grace of Air Totem") == nil, "never seen: can't tell")
+    -- no totem frame: can't tell, and no glow
+    TotemFrame = nil
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Flame Shock", auras = { { kind = "totem", name = "Fire", mode = "missing" } } })
+    assert(Eval(r) == R.UNKNOWN); G.Update(); assert(MOCK.Glow("ActionButton3") == "")
+    """
+
+@test("pet (2.9.0): out and alive / none / dead; a shared rule keeps its Totem and Pet rows")
+def _():
+    """
+    PET, PETDEAD = true, false
+    local ue = UnitExists
+    UnitExists = function(u) if u == "pet" then return PET end return ue(u) end
+    UnitIsDeadOrGhost = function(u) return u == "pet" and PETDEAD end
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Lightning Bolt", auras = { { kind = "pet", mode = "missing" } } })
+    assert(Eval(r) == R.FALSE, "pet out")
+    PETDEAD = true; assert(Eval(r) == R.TRUE, "dead")
+    PET, PETDEAD = false, false; assert(Eval(r) == R.TRUE, "none")
+    r.auras[1].mode = "present"; assert(Eval(r) == R.FALSE)
+    PET = MOCK.Secret(true); assert(Eval(r) == R.UNKNOWN, "hidden: can't tell")
+    local t = MOCK.Rule({ spell = "Flame Shock", auras = { { kind = "totem", name = "Searing Totem", mode = "present" } } })
+    local back = NS.Share.Import(NS.Share.Export({ r, t }))
+    assert(back and back[1].auras[1].kind == "pet" and back[2].auras[1].kind == "totem" and back[2].auras[1].name == "Searing Totem")
+    -- the rule window lays out both rows and their status
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    local p0 = NS.Print; NS.Print = function() end
+    NS.OpenOptions()
+    for _, x in ipairs({ r, t }) do
+      NS.OpenRuleEditor(x)
+      _G.ProcThisRuleEditor._scripts.OnUpdate(_G.ProcThisRuleEditor, 1)
+      _G.ProcThisRuleEditor:Hide()
+    end
+    NS.Print = p0
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)
