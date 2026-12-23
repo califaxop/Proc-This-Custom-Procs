@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.1
+
+- We've made Proc This! ready for WoW: Forever 1.60.2 (on the test realm now): it lists both 1.60.1 and 1.60.2, so it won't show as out of date when 1.60.2 arrives. We checked what it uses against 1.60.2's code and nothing it needs changes.
+
 ## 2.9.0
 
 - We've added Totem and Pet conditions. [Totem] [Searing Totem] [Inactive] glows while that totem isn't down (any rank), or name an element (Fire, Earth, Water, Air) for any totem in its slot; in combat, when the game hides your totems from addons, Proc This! reads Blizzard's totem frame by your player frame instead. [Pet] [Inactive] glows while you have no pet, or it's dead.

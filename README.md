@@ -54,6 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.9.1:** Ready for WoW: Forever 1.60.2: loads on 1.60.1 and 1.60.2.
 - **2.9.0:** We've added Totem and Pet conditions: glow a spell while a totem (or any totem of an element) is or isn't down, or while your pet is out or missing
 - **2.8.0:** We've added rules for each talent spec: Primary and Secondary talents each have their own list, and your bars switch with your talents
 - **2.7.2:** We've fixed the Cooldown Manager's Tracked Buffs moving around with FlareUI: Center CDM Tracked Buffs and Hide icons and bars now turn themselves off while FlareUI's or EllesmereUI's Cooldown Manager is on
