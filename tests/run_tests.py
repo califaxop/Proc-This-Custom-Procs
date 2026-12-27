@@ -1558,5 +1558,124 @@ def _():
     NS.Print = p0
     """
 
+# ---------------------------------------------------------------------------------------------
+# 2.10.0: Enemies rows, lists to choose from, tooltips, one charge per cast
+# ---------------------------------------------------------------------------------------------
+@test("enemies (2.10.0): counted by nameplates (attackable, alive, in a fight); hidden ones make it can't tell only when they'd change the answer")
+def _():
+    """
+    PLATES = {}   -- PLATES[i] = { atk, dead, fight } or a hidden one (MOCK.Secret)
+    SHOW = true
+    local ue, ua, ud, uc = UnitExists, UnitCanAttack, UnitIsDeadOrGhost, UnitAffectingCombat
+    local function plate(u) local i = tonumber(u:match("^nameplate(%d+)$") or ""); return i and PLATES[i] end
+    UnitExists = function(u) local p = plate(u); if u:find("^nameplate") then if p and p.secret then return p end return p ~= nil end return ue(u) end
+    UnitCanAttack = function(a, u) local p = plate(u); if p then return p[1] end return ua(a, u) end
+    UnitIsDeadOrGhost = function(u) local p = plate(u); if p then return p[2] end return ud(u) end
+    UnitAffectingCombat = function(u) local p = plate(u); if p then return p[3] end return uc(u) end
+    GetCVarBool = function(c) if c == "nameplateShowEnemies" then return SHOW end return MOCK.cdmOn end
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Lightning Bolt", usable = false, ready = false,
+      auras = { { kind = "enemies", op = "ge", pct = 3, mine = true } } })
+    PLATES = { { true, false, true }, { true, false, true }, { true, false, true } }
+    assert(Eval(r) == R.TRUE, "3 fighting")
+    PLATES[3] = { true, false, false }
+    local st, why = Eval(r); assert(st == R.FALSE and why:find("2 enemies", 1, true), tostring(why))
+    r.auras[1].mine = false; assert(Eval(r) == R.TRUE, "not only ones in a fight")
+    r.auras[1].mine = true
+    PLATES[4] = { true, true, true }; PLATES[5] = { false, false, true }
+    assert(Eval(r) == R.FALSE, "dead and friendly ones don't count")
+    PLATES[6] = MOCK.Secret(true)
+    st, why = Eval(r); assert(st == R.UNKNOWN and why:find("hides", 1, true), "a hidden one could make it 3")
+    r.auras[1].pct = 2; assert(Eval(r) == R.TRUE, "2 or more: already true")
+    r.auras[1].op = "eq"; assert(Eval(r) == R.UNKNOWN, "exactly 2: it could be 3")
+    r.auras[1].op = "le"; r.auras[1].pct = 1; assert(Eval(r) == R.FALSE, "at most 1: already false")
+    PLATES[6] = nil
+    SHOW = false
+    st, why = Eval(r); assert(st == R.UNKNOWN and why:find("nameplates", 1, true), "nameplates off")
+    -- shared: the row comes back
+    local back = NS.Share.Import(NS.Share.Export({ r }))
+    assert(back and back[1].auras[1].kind == "enemies" and back[1].auras[1].pct == 1)
+    -- the rule window lays it out
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    local p0 = NS.Print; NS.Print = function() end
+    NS.OpenOptions(); NS.OpenRuleEditor(r)
+    _G.ProcThisRuleEditor._scripts.OnUpdate(_G.ProcThisRuleEditor, 1)
+    NS.Print = p0
+    """
+
+@test("lists (2.10.0): choices in alphabetical / numerical order, None / Any first; the list opens under its button and a second click closes it")
+def _():
+    """
+    local sorted = NS.UI.SortedOptions({ { "b", "Rank 10" }, { "c", "Rank 2" }, { "a", "Max rank" }, { "any", "Any rank" }, { 2, "200%" }, { 1, "100%" }, { 1.2, "120%" } })
+    local labels = {}
+    for i, o in ipairs(sorted) do labels[i] = o[2] end
+    assert(table.concat(labels, ",") == "Any rank,100%,120%,200%,Max rank,Rank 2,Rank 10", table.concat(labels, ","))
+    local k = NS.UI.SortedOptions({ { "buff", "Buff" }, { "debuff", "Debuff" }, { "enemies", "Enemies" }, { "combo", "Combo Points" }, { false, "None" } })
+    assert(k[1][2] == "None" and k[2][2] == "Buff" and k[3][2] == "Combo Points" and k[4][2] == "Debuff" and k[5][2] == "Enemies")
+    -- the game's menus (a stand-in): where it opens, its order, open / close
+    local opened, items, current = 0, {}, nil
+    local MGR = { OpenMenu = function(_, owner, desc, anchor)
+      opened = opened + 1
+      local m = { anchor = anchor }
+      m.SetClosedCallback = function(self, cb) self.cb = cb end
+      m.Close = function(self) if self.cb then self.cb() end end
+      current = m
+      return m
+    end }
+    MenuUtil = { CreateRootMenuDescription = function() return { CreateRadio = function(_, text) items[#items + 1] = text end } end }
+    MenuVariants = { GetDefaultMenuMixin = function() return {} end }
+    AnchorUtil = { CreateAnchor = function(...) return { ... } end }
+    Menu = { GetManager = function() return MGR end, PopulateDescription = function(gen, owner, desc) gen(owner, desc) end }
+    local val = "debuff"
+    local b = NS.UI.Toggle(UIParent, 96, { { "debuff", "Debuff" }, { "buff", "Buff" }, { "enemies", "Enemies" } },
+      { function() return val end, function(v) val = v end })
+    b.IsEnabled = function() return true end
+    b._scripts.OnMouseDown(b, "LeftButton")
+    assert(opened == 1 and table.concat(items, ",") == "Buff,Debuff,Enemies", table.concat(items, ","))
+    assert(current.anchor[1] == "TOPLEFT" and current.anchor[2] == b and current.anchor[3] == "BOTTOMLEFT", "under the button, not at the cursor")
+    b._scripts.OnMouseDown(b, "LeftButton")
+    assert(opened == 1 and b.menu == nil, "a second click closes it")
+    MOCK.now = MOCK.now + 1
+    b._scripts.OnMouseDown(b, "LeftButton"); assert(opened == 2, "and the next one opens it again")
+    -- the click outside that closes a list can come first: the same click doesn't open it again
+    current:Close()
+    b._scripts.OnMouseDown(b, "LeftButton"); assert(opened == 2, "closed by this click: stays closed")
+    MOCK.now = MOCK.now + 1
+    b._scripts.OnMouseDown(b, "LeftButton"); assert(opened == 3, "a later click opens it")
+    b._scripts.OnClick(b, "LeftButton"); assert(val == "debuff", "with menus, a click doesn't cycle")
+    """
+
+@test("tooltips (2.10.0): a list's tooltip - its title, a line, each choice on its own line, what a click does")
+def _():
+    """
+    local lines = {}
+    GameTooltip.SetText = function(_, t) lines = { t } end
+    GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+    NS.UI.ShowTip(UIParent, { title = "Condition", text = "What this row checks.", items = { { "Buff", "a buff on you" }, { "Enemies", "how many" } }, hint = "Click." })
+    assert(lines[1] == "Condition" and lines[2] == "What this row checks." and lines[4]:find("Buff", 1, true) and lines[5]:find("Enemies", 1, true) and lines[7] == "Click.", table.concat(lines, "|"))
+    NS.UI.ShowTip(UIParent, "plain"); assert(lines[1] == "plain" and #lines == 1, "a plain text still works")
+    -- the rule window's lists: each with one
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    local p0 = NS.Print; NS.Print = function() end
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Lightning Bolt", auras = { { kind = "buff", name = "Clearcasting" } } })
+    NS.OpenOptions(); NS.OpenRuleEditor(r)
+    NS.Print = p0
+    """
+
+@test("debuff (2.10.0): two rules watching one debuff - one cast uses one charge, not two")
+def _():
+    """
+    MOCK.Combat(true)
+    local a = { name = "Stormstrike", unit = "target", kind = "debuff", mode = "present", mine = true, dur = 12, charges = 2, usedBy = "Lightning Bolt" }
+    MOCK.Rule({ spell = "Earth Shock", auras = { NS.Copy(a) } })
+    MOCK.Rule({ spell = "Flame Shock", auras = { NS.Copy(a) } })
+    MOCK.Cast(17364)
+    MOCK.Cast(403)
+    assert(S.TargetDebuff("Stormstrike", true, 12) == true, "one charge left (before: both used)")
+    MOCK.Cast(403)
+    local has = S.TargetDebuff("Stormstrike", true, 12); assert(has == false, "the second cast uses the last one")
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

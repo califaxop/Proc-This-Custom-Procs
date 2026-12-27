@@ -38,14 +38,36 @@ end
 -- Controls. Values are read and written through a { get, set } pair; each has .Refresh() and
 -- .SetActive(on) (greyed out and unclickable when off).
 ---------------------------------------------------------------------------
--- the game's red button. b.tip: a tooltip. Right clicks reach onClick(self, mouse) too.
+-- A tooltip: a text, or (2.10.0) a table, laid out for reading at a glance:
+--   { title, text (a short line under it), items = { { name, what }, ... } (one line each, the
+--   name in gold), hint (grey, last: what a click does) }
+function UI.ShowTip(owner, tip, anchor)
+  if not tip then return end
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_TOP")
+  if type(tip) ~= "table" then
+    GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+  else
+    GameTooltip:SetText(tip.title or "", 1, 1, 1)
+    if tip.text then GameTooltip:AddLine(tip.text, 0.85, 0.85, 0.85, true) end
+    if tip.items and #tip.items > 0 then
+      if tip.text then GameTooltip:AddLine(" ") end
+      for _, it in ipairs(tip.items) do
+        GameTooltip:AddLine("|cffffd200" .. it[1] .. "|r  " .. it[2], 1, 1, 1, true)
+      end
+    end
+    if tip.hint then GameTooltip:AddLine(" "); GameTooltip:AddLine(tip.hint, 0.6, 0.6, 0.6, true) end
+  end
+  GameTooltip:Show()
+end
+
+-- the game's red button. b.tip: a tooltip (UI.ShowTip). Right clicks reach onClick(self, mouse) too.
 function UI.Button(parent, text, width, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(width, 22); b:SetText(text)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnClick", function(self, mouse) if onClick then onClick(self, mouse) end end)
   b:SetScript("OnEnter", function(self)
-    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1, 1, true); GameTooltip:Show() end
+    if self.tip and not self.menu then UI.ShowTip(self, self.tip) end
   end)
   b:SetScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
   b.SetActive = function(on) b:SetEnabled(on) end
@@ -110,6 +132,37 @@ end
 -- a choice of options { value, label } on a red button: a click opens the list to pick from (2.10.0,
 -- the game's own menu; on a client without it, a click steps to the next and a right-click back)
 local MENU_SCROLL = 360 -- a longer list scrolls (the rules a Rule row can pick)
+-- (2.10.0) a list's choices as shown: in alphabetical / numerical order ("Rank 2" before "Rank
+-- 10"), a None / Any choice (no value, or named so) first
+local function SortKey(label)
+  local t = tostring(label or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
+  -- (numbers padded, so they compare as numbers)
+  return (t:gsub("%d+%.?%d*", function(n) return format("%012.3f", tonumber(n) or 0) end))
+end
+local function Pinned(o)
+  if o[1] == nil or o[1] == false then return true end
+  local l = tostring(o[2] or ""):lower()
+  return l:find("^none") or l:find("^any ") or l == "any" or l:find("^%(") ~= nil
+end
+function UI.SortedOptions(options)
+  local out = {}
+  for i, o in ipairs(options) do out[i] = { o = o, i = i, pin = Pinned(o) and true or false, key = SortKey(o[2]) } end
+  table.sort(out, function(a, b)
+    if a.pin ~= b.pin then return a.pin end
+    if a.pin then return a.i < b.i end
+    if a.key ~= b.key then return a.key < b.key end
+    return a.i < b.i
+  end)
+  for i, x in ipairs(out) do out[i] = x.o end
+  return out
+end
+
+-- A choice from a list: a click opens the list under it (the game's own menu), sorted; a click
+-- on it while the list is open closes it. Without the game's menus: click / right-click cycles.
+local function MenuAPI()
+  return Menu and Menu.GetManager and MenuUtil and MenuUtil.CreateRootMenuDescription and MenuVariants
+    and MenuVariants.GetDefaultMenuMixin and AnchorUtil and AnchorUtil.CreateAnchor and Menu.PopulateDescription
+end
 function UI.Toggle(parent, width, options, opt, onChange, tip)
   local get, set = opt[1], opt[2]
   local b
@@ -117,24 +170,45 @@ function UI.Toggle(parent, width, options, opt, onChange, tip)
     set(v); b.Refresh()
     if onChange then onChange() end
   end
-  b = UI.Button(parent, "", width, function(self, mouse)
-    if #options == 0 then return end
-    if MenuUtil and MenuUtil.CreateContextMenu then
-      MenuUtil.CreateContextMenu(self, function(_, root)
-        if #options > 15 and root.SetScrollMode then root:SetScrollMode(MENU_SCROLL) end
-        for _, o in ipairs(options) do
-          root:CreateRadio(o[2], function(v) return v == get() end, function(v)
-            pick(v)
-            return MenuResponse and MenuResponse.Close or nil
-          end, o[1])
-        end
-      end)
-      return
+  local function open(self)
+    local desc = MenuUtil.CreateRootMenuDescription(MenuVariants.GetDefaultMenuMixin())
+    Menu.PopulateDescription(function(_, root)
+      if #options > 15 and root.SetScrollMode then root:SetScrollMode(MENU_SCROLL) end
+      for _, o in ipairs(UI.SortedOptions(options)) do
+        root:CreateRadio(o[2], function(v) return v == get() end, function(v)
+          pick(v)
+          return MenuResponse and MenuResponse.Close or nil
+        end, o[1])
+      end
+    end, self, desc)
+    local menu = Menu.GetManager():OpenMenu(self, desc, AnchorUtil.CreateAnchor("TOPLEFT", self, "BOTTOMLEFT", 0, -2))
+    if menu then
+      self.menu = menu
+      if menu.SetClosedCallback then
+        menu:SetClosedCallback(function() self.menu = nil; self.menuClosedAt = GetTime() end)
+      end
+      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
     end
+  end
+  b = UI.Button(parent, "", width, function(self, mouse)
+    if #options == 0 or MenuAPI() then return end -- (the list opens on the press: OnMouseDown)
     local i = 1
     for k, o in ipairs(options) do if o[1] == get() then i = k end end
     i = (i - 1 + (mouse == "RightButton" and -1 or 1)) % #options + 1
     pick(options[i][1])
+  end)
+  -- (as the game's own dropdowns: on the press, open; open already, close. The click outside a
+  -- list that closes it can come first: a list closed in this same moment stays closed)
+  b:SetScript("OnMouseDown", function(self, mouse)
+    if mouse ~= "LeftButton" or #options == 0 or not MenuAPI() or not self:IsEnabled() then return end
+    GameTooltip:Hide()
+    if self.menu then
+      if self.menu.Close then self.menu:Close() end
+      self.menu = nil
+      return
+    end
+    if self.menuClosedAt and self.menuClosedAt == GetTime() then return end
+    open(self)
   end)
   b.tip = tip
   b.Refresh = function() for _, o in ipairs(options) do if o[1] == get() then b:SetText(o[2]) end end end
@@ -443,7 +517,7 @@ function UI.Rows(p, opts)
   end
   function R.Toggle(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)
-    return Place(row, UI.Toggle(row, width, options, opt, onChange, "Click to choose from the list."))
+    return Place(row, UI.Toggle(row, width, options, opt, onChange, "Click to open the list; click again to close it."))
   end
   function R.Selector(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)

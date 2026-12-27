@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.0
+
+- We've made every choice in the rule window a list: click a condition, its target, a comparison or a look setting and pick from the list that opens under it (click it again to close it). Lists are in alphabetical and number order.
+- We've rewritten the rule window's tooltips: each one has a short title and line, then every choice on a line of its own.
+- We've added the Enemies condition: [Enemies] [>=] [3] holds while at least 3 enemies in a fight have a nameplate showing (turn on enemy nameplates; it counts as far as nameplates show). When the game hides some nameplates from addons and they could change the answer, it says it can't tell rather than guess.
+- We've fixed Copy to this character (Settings) running past the edge of the window; it now sits under the list, and the list is wider for long character and realm names.
+- We've fixed a debuff's charges going down twice for one cast when two of your rules watched the same debuff.
+
 ## 2.9.1
 
 - We've made Proc This! ready for WoW: Forever 1.60.2 (on the test realm now): it lists both 1.60.1 and 1.60.2, so it won't show as out of date when 1.60.2 arrives. We checked what it uses against 1.60.2's code and nothing it needs changes.

@@ -446,6 +446,21 @@ function G.CheckAura(rule, a)
     end
     if re ~= a.reaction then return R.FALSE, "your target isn't " .. S.REACTION_WORDS[a.reaction] end
   end
+  if a.kind == "enemies" then
+    -- (2.10.0) Enemies: [Enemies] [>=] [3], counted from nameplates (State.Enemies). Enemies the
+    -- game hides may or may not count: decided only when they can't change the answer.
+    local op, want = S.Op(a), math.max(0, math.min(S.MAX_PLATES, math.floor(tonumber(a.pct) or 3)))
+    local n, unsure, why = G.Once("enemies|" .. tostring(a.mine ~= false), S.Enemies, a.mine ~= false)
+    if not n then return R.UNKNOWN, why end
+    local lo = S.OpMeets(op, n, want)
+    for v = n + 1, n + unsure do
+      if S.OpMeets(op, v, want) ~= lo then
+        return R.UNKNOWN, format("%d enemies counted, %d more the game hides from addons", n, unsure)
+      end
+    end
+    if lo then return R.TRUE end
+    return R.FALSE, format("%d enem%s nearby (needs %s %d)", n, n == 1 and "y" or "ies", S.OPS[op], want)
+  end
   if a.kind == "health" or a.kind == "mana" then
     local what = a.kind
     local unit = (a.unit == "target") and "target" or "player"
@@ -893,6 +908,8 @@ function G.Init()
     pcall(ev.RegisterUnitEvent, ev, e, "player")
   end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player", "target")
+  -- (2.10.0) Enemies rows: nameplates come and go
+  for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do pcall(ev.RegisterEvent, ev, e) end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_FACTION", "target") -- (2.7.0: friendly / enemy can change: a duel, mind control)
   -- health rows (outside combat: read; in combat: the game re-applies the curve when we update)
   pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "player", "target")

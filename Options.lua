@@ -107,10 +107,15 @@ local CHECKS = {
 local UNITS = { { "player", "Self" }, { "target", "Any Target" }, { "friend", "Friendly Target" }, { "enemy", "Enemy Target" } }
 local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
   { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" },
-  { "totem", "Totem" }, { "pet", "Pet" } } -- (2.9.0)
+  { "totem", "Totem" }, { "pet", "Pet" }, -- (2.9.0)
+  { "enemies", "Enemies" } } -- (2.10.0: how many have a nameplate showing)
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
 local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
+-- (2.10.0) the tooltips of the rule window's lists: a title, a line, each choice on its own line
+-- (in the list's own order: alphabetical), and what a click does
+local HINT = "Click to open the list; click again to close it."
+local function Tip(title, text, items, hint) return { title = title, text = text, items = items, hint = hint or HINT } end
 -- every condition reads [Kind] [Who] [What] [State]: [Debuff] [Any Target] [Stormstrike] [Active],
 -- [Rule] [Lightning Bolt] [Inactive], [Instant Cast] [Lightning Bolt] [Active], [Health] [Self] [Below] [40] %
 local IMODES = { { "present", "Active" }, { "missing", "Inactive" } }
@@ -163,7 +168,10 @@ local function BuildEditor(p)
   e.rankOpts = { { "any", "Any rank" } }
   e.rank = UI.Selector(p, 170, e.rankOpts, { function() local r = Rule(); return r and r.rank or "any" end,
     function(v) local r = Rule(); if r then r.rank = (v ~= "any") and v or nil; ui.Refresh(); Changed() end end }, nil,
-    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Max rank: your highest, and it follows when you learn a new one. Click to choose from the list.")
+    Tip("Rank", "Which rank of the spell glows: only the buttons with that rank on them.", {
+      { "Any rank", "every rank of it" },
+      { "Max rank", "your highest; it follows when you learn a new one" },
+      { "Rank N", "only that rank" } }, "Click to open the list, or use the arrows."))
   e.spellNote = UI.Note(p, "Type it, or drag it from your spellbook or bags (trinkets, potions...). A rank glows only the buttons with that rank.")
   e.spellNote:SetWidth(EW)
 
@@ -209,7 +217,7 @@ local function BuildEditor(p)
   e.lColorL = label("Colour")
   e.color = ColorChoice(p, 140, lookField("color")[1], lookField("color")[2],
     function() local r = Rule(); if not r then return nil end; r.colorCustom = r.colorCustom or { 1, 1, 1 }; return r.colorCustom end,
-    false, function() ns.Glow.Restyle() end, "This rule's glow colour. Click to choose from the list; click the swatch for any colour.")
+    false, function() ns.Glow.Restyle() end, Tip("Colour", "This rule's glow colour.", nil, "Click to open the list; click the swatch for any colour."))
   e.lookParts[#e.lookParts + 1] = e.color
   e.styleOpts = { { "glow", "Just the glow" }, { "shine", "Glow + shine" }, { "burst", "Blizzard burst" } }
   e.motionOpts = { { "steady", "Steady" }, { "pulse", "Pulse" } }
@@ -217,23 +225,25 @@ local function BuildEditor(p)
   e.alphaOpts = { { 0.4, "40%" }, { 0.6, "60%" }, { 0.8, "80%" }, { 1, "100%" } }
   e.lStyleL = label("When it starts")
   e.style = UI.Toggle(p, 140, e.styleOpts, lookField("startStyle"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How the glow starts: just the glow, a brief shine, or Blizzard's burst. Click to choose from the list.")
+    Tip("When it starts", "How the glow appears when the rule starts holding.", {
+      { "Blizzard burst", "the game's own proc burst" },
+      { "Glow + shine", "a brief shine across the button" },
+      { "Just the glow", "no start effect" } }))
   e.lMotionL = label("While it's on")
   e.motion = UI.Toggle(p, 120, e.motionOpts, lookField("motion"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "Steady, or a gentle pulse. Click to choose from the list.")
+    Tip("While it's on", nil, { { "Pulse", "the glow gently pulses" }, { "Steady", "the glow stays still" } }))
   e.lSizeL = label("Size")
   e.size = UI.Toggle(p, 140, e.sizeOpts, lookField("scale"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How big the glow is around the button. Click to choose from the list.")
+    Tip("Size", "How far the glow reaches around the button."))
   -- with EllesmereUI: its glow styles too
   e.lGlowL = label("Glow")
   e.glowType = UI.Toggle(p, 140, ns.EUI_GLOWS, { function() local r = Rule(); return r and r.glowType or "blizzard" end,
     function(v) local r = Rule(); if r then r.glowType = v end end }, function() ns.Glow.Restyle(); ui.Refresh() end,
-    "With EllesmereUI: Proc This!'s glow, or one of EllesmereUI's (pixel lines, autocast shine, GCD ants...). Click to choose from the list. " ..
-    "On EllesmereUI's shaped buttons it's always its shape glow.")
+    Tip("Glow", "With EllesmereUI: Proc This!'s glow, or one of EllesmereUI's (pixel lines, autocast shine, GCD ants...). On EllesmereUI's shaped buttons it's always its shape glow."))
   e.lookParts[#e.lookParts + 1] = e.glowType
   e.lAlphaL = label("Intensity")
   e.alpha = UI.Toggle(p, 120, e.alphaOpts, lookField("alpha"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How strong the glow is. Click to choose from the list.")
+    Tip("Intensity", "How strong the glow is."))
   for _, w in ipairs({ e.style, e.motion, e.size, e.alpha }) do e.lookParts[#e.lookParts + 1] = w end
   e.lookTest = UI.Button(p, "Test glow", 90, function() ns.Glow.Test(3) end)
   e.lookParts[#e.lookParts + 1] = e.lookTest
@@ -275,27 +285,48 @@ local function BuildEditor(p)
         local a = A(); if not a then return end
         if v == "friend" or v == "enemy" then a.unit, a.reaction = "target", v else a.unit, a.reaction = v, nil end
       end }, refresh,
-      "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to choose from the list.")
+      Tip("Who", "Whose buff, debuff, health or mana this row checks.", {
+        { "Any Target", "your target, friendly or enemy" },
+        { "Enemy Target", "your target, only while you can attack it" },
+        { "Friendly Target", "your target, only while it's friendly" },
+        { "Self", "you" } }))
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air) or Pet (your pet is out and alive). Click to choose from the list.")
+      Tip("Condition", "What this row checks.", {
+        { "Buff", "a buff on you or your target" },
+        { "Combo Points", "how many you have" },
+        { "Debuff", "a debuff on you or your target" },
+        { "Enemies", "how many enemies nearby show a nameplate" },
+        { "Energy", "how much you have" },
+        { "Health", "yours or your target's, in %" },
+        { "Instant Cast", "a spell is instant right now (Maelstrom Weapon at 5...)" },
+        { "Mana", "yours or your target's, in %" },
+        { "Pet", "your pet is out and alive" },
+        { "Rage", "how much you have" },
+        { "Rule", "another of your rules is active, or isn't" },
+        { "Spell", "a spell is usable now, or isn't (cooldown, mana)" },
+        { "Totem", "a totem of yours is down, or any of an element" } }))
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
-    row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to choose from the list.")
+    row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh,
+      Tip("Instant Cast", nil, { { "Active", "while the spell is instant" }, { "Inactive", "while it isn't" } }))
     -- for Spell rows, after the spell: usable now or not
     row.umode = UI.Toggle(row, 80, UMODES, Field(A, "mode"), refresh,
-      "Usable: glow while the spell is castable and off cooldown. Not usable: while it's on cooldown, or you can't cast it (not enough mana, not known). Click to choose from the list.")
+      Tip("Spell", nil, { { "Not usable", "on cooldown, or you can't cast it (mana, not known)" },
+        { "Usable", "castable and off cooldown" } }))
     -- for Rule rows, after the rule: Active / Inactive
     row.rmode = UI.Toggle(row, 70, RMODES, Field(A, "mode"), refresh,
-      "Glow while the rule you pick is active (its conditions are met right now), or while it's inactive. Click to choose from the list.")
-    row.mode = UI.Toggle(row, 70, MODES, Field(A, "mode"), refresh, "Active: glow while it's on. Inactive: while it's missing. Click to choose from the list.")
+      Tip("Rule", "The rule you picked.", { { "Active", "its conditions are met right now" }, { "Inactive", "they aren't" } }))
+    row.mode = UI.Toggle(row, 70, MODES, Field(A, "mode"), refresh,
+      Tip("State", nil, { { "Active", "while it's there" }, { "Inactive", "while it's missing" } }))
     -- for number rows (Health, Mana, Combo Points, Rage, Energy): the comparison, then the number
     row.op = UI.Toggle(row, 40, OPMODES, { function() return ns.State.Op(A()) end,
       function(v) local a = A(); if a then a.op = v end end }, refresh,
-      "Compare with the number: > more than, >= at least, < less than, <= at most, = exactly. Click to choose from the list.")
+      Tip("Compare", "How the value compares with the number after it.", {
+        { "<", "less than" }, { "<=", "at most" }, { "=", "exactly" }, { ">", "more than" }, { ">=", "at least" } }))
     row.pct = UI.Edit(row, 40, { function() local a = A(); return a and (a.pct or 40) end,
       function(v)
         local a = A()
         if not a then return end
-        local hi = (a.kind == "combo") and 5 or ((a.kind == "rage" or a.kind == "energy") and 150 or 100)
+        local hi = (a.kind == "combo") and 5 or ((a.kind == "rage" or a.kind == "energy") and 150 or (a.kind == "enemies" and 40 or 100))
         local lo = 0
         a.pct = math.max(lo, math.min(hi, math.floor(tonumber(v) or 40))); refresh()
       end },
@@ -364,13 +395,17 @@ local function BuildEditor(p)
       -- (a combo points row starts at 5; a number from another kind of row is brought into range)
       if a.kind == "combo" and (not a.pct or a.pct > 5) then a.pct = 5 end
       if (a.kind == "rage" or a.kind == "energy") and not a.pct then a.pct = 50 end
+      -- (2.10.0: Enemies starts at "at least 3")
+      local enemies = a.kind == "enemies"
+      if enemies and (not a.pct or a.pct > 40) then a.pct = 3 end
+      if enemies and a.op == nil then a.op = "ge" end
       for _, w in ipairs({ row.unit, row.imode, row.umode, row.rmode, row.kind, row.mode, row.name, row.mine, row.dur, row.charges, row.usedBy, row.op, row.pct, row.ruleSel }) do w.Refresh() end
       local spellRow = a.kind == "usable"
       local pet = a.kind == "pet" -- (2.9.0: [Pet] [State])
       local instant = a.kind == "instant" or spellRow or a.kind == "totem" -- (laid out alike: [Kind] [Spell] [State])
-      local health = a.kind == "health" or a.kind == "mana" or power -- (a row that compares a number)
-      row.pctSign:SetText(POWER_UNIT[a.kind] or "%")
-      row.unit:SetShown(not instant and not isRule and not power and not pet); row.mode:SetShown(not instant and not health and not isRule and not pet)
+      local health = a.kind == "health" or a.kind == "mana" or power or enemies -- (a row that compares a number)
+      row.pctSign:SetText(POWER_UNIT[a.kind] or (enemies and "enemies") or "%")
+      row.unit:SetShown(not instant and not isRule and not power and not pet and not enemies); row.mode:SetShown(not instant and not health and not isRule and not pet)
       row.name:SetWidth(instant and 150 or 116)
       row.imode:SetShown((instant and not spellRow) or pet); row.umode:SetShown(spellRow); row.rmode:SetShown(isRule)
       row.op:SetShown(health); row.pct:SetShown(health); row.pctSign:SetShown(health)
@@ -382,12 +417,13 @@ local function BuildEditor(p)
       elseif pet then chain = { row.kind, row.imode }
       elseif spellRow then chain = { row.kind, row.name, row.umode }
       elseif instant then chain = { row.kind, row.name, row.imode }
+      elseif enemies then chain = { row.kind, row.op, row.pct, row.pctSign, row.mine }
       elseif power then chain = { row.kind, row.op, row.pct, row.pctSign }
       elseif health then chain = { row.kind, row.unit, row.op, row.pct, row.pctSign }
       else chain = { row.kind, row.unit, row.name, row.mode } end
       for j, w in ipairs(chain) do
         w:ClearAllPoints()
-        local gap = (w == row.pctSign or chain[j - 1] == row.pctSign) and 4 or ((w == row.name or w == row.pct) and 6 + EDIT or 6)
+        local gap = (w == row.pctSign or (chain[j - 1] == row.pctSign and w ~= row.mine)) and 4 or ((w == row.name or w == row.pct) and 6 + EDIT or (w == row.mine and 12 or 6))
         if j == 1 then w:SetPoint("TOPLEFT", 0, 0) else w:SetPoint("LEFT", chain[j - 1], "RIGHT", gap, 0) end
       end
       row.dot:ClearAllPoints()
@@ -395,6 +431,10 @@ local function BuildEditor(p)
       row.dot:SetShown(not instant and not health and not isRule and not pet) -- these need no Cooldown Manager
       local tdebuff = a.unit == "target" and a.kind == "debuff"
       for _, w in ipairs(row.extra) do w:SetShown(tdebuff) end
+      -- (Enemies: "Only mine" is "only ones in a fight", on the row's own line)
+      row.mine.label:SetText(enemies and "Only ones in a fight" or "Only mine")
+      if enemies then row.mine:Show() elseif not tdebuff then row.mine:Hide() end
+      if not enemies then row.mine:ClearAllPoints(); row.mine:SetPoint("TOPLEFT", 4, -24) end
       local an = ns.AuraName(r, a)
       local tracked = an and ns.State.Tracked(an) or false
       row.dot.tracked = tracked
@@ -416,7 +456,9 @@ local function BuildEditor(p)
     bx.mode = UI.Toggle(p, 210, { { "all", "All of these must hold" }, { "any", "Any one of these is enough" } },
       { function() local r = Rule(); return r and r.groupModes and r.groupModes[g] or "all" end,
         function(v) local r = Rule(); if r then r.groupModes = r.groupModes or {}; r.groupModes[g] = v end end },
-      function() ui.Refresh(); Changed() end, "How the rows in this group combine. Click to choose from the list.")
+      function() ui.Refresh(); Changed() end,
+      Tip("Group", "How the rows in this group combine.", {
+        { "All of these must hold", "every row" }, { "Any one of these is enough", "at least one row" } }))
     bx.mode:SetPoint("LEFT", bx.title, "RIGHT", 10, 0)
     local name = ""
     bx.add = UI.Edit(p, 200, { function() return name end, function(v) name = v end }, "Add to this group: name or ID", true)
@@ -603,6 +645,12 @@ local function BuildEditor(p)
           or (why == "none" and "no target") or (why == "nomana" and "no mana")
           or "|cffffd200hidden: the game decides|r"
         lines[#lines + 1] = format("%s: %s (glows at %s %d%%)", who, now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 40)
+      elseif a.kind == "enemies" then
+        local n, unsure, why = ns.State.Enemies(a.mine ~= false)
+        local now = (not n and ("|cffffd200can't count|r: " .. (why or "?")))
+          or (unsure > 0 and format("%d (and %d the game hides)", n, unsure)) or tostring(n)
+        lines[#lines + 1] = format("Enemies nearby%s: %s (glows at %s %d; counted by their nameplates, as far as nameplates show)",
+          a.mine ~= false and ", in a fight" or "", now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 3)
       elseif an and a.kind == "totem" then
         local has, how, detail = ns.State.Totem(an)
         lines[#lines + 1] = format("%s: %s%s", an, has == nil and ("|cffffd200can't tell|r (" .. (detail or "?") .. ")")
@@ -888,7 +936,7 @@ function ns.OnSpecChanged()
   if ui and win and win:IsShown() then ui.Refresh() end
 end
 
-local function PageSettings(_, R)
+local function PageSettings(p, R)
   local function S(key) return { function() return ns.db[key] end, function(v) ns.db[key] = v end } end
   R:Section("Timing")
   R:Slider("A melee hit on me counts for", 1, 10, 1, S("meleeWindow"), function(v) return v .. " s" end, Changed,
@@ -938,9 +986,11 @@ local function PageSettings(_, R)
   R:Section("Rules on other characters")
   local here = R:Note("")
   local others, pick = {}, nil
-  local from, row = R:Toggle("Copy from", 260, others, { function() return pick end, function(v) pick = v end }, nil,
+  local from = R:Toggle("Copy from", 380, others, { function() return pick end, function(v) pick = v end }, nil,
     "Which character's rules to copy (each talent spec's list on its own, this character's other one too).")
-  local copy = UI.Button(row, "Copy to this character", 170, function()
+  -- (2.10.0: under the list, on a row of its own: beside it, it ran past the page's edge)
+  local cy = R:Space(34)
+  local copy = UI.Button(p, "Copy to this character", 180, function()
     local src = pick and ns.RulesOf(pick)
     if not src then return end
     local n = ns.AddRuleCopies(src)
@@ -950,7 +1000,7 @@ local function PageSettings(_, R)
     if ui then ui.Refresh() end
     Changed(); from.Refresh()
   end)
-  copy:SetPoint("LEFT", from, "RIGHT", 8, 0)
+  copy:SetPoint("TOPLEFT", p, "TOPLEFT", R.ctrl, cy - 4)
   R:Note("Copies are added to this character's rules (nothing is replaced); remove the ones you don't need under Rules.")
   local r0 = from.Refresh
   from.Refresh = function()
@@ -1008,6 +1058,7 @@ local function PageHelp(p, R)
   para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
   para("With dual specialization, each talent spec has its own list: Primary talents keep the rules you had, Secondary talents start empty. Your bars follow the active spec's rules and switch when you do. Rules > Rules for shows either list to edit; Settings > Copy from copies rules from one to the other.", true)
+  para("Enemies rows: how many enemies have a nameplate showing (turn on enemy nameplates), only ones in a fight unless you untick it; counted as far as nameplates show. Example: Chain Lightning glows at >= 3 enemies. When the game hides some nameplates and they could change the answer, the row can't tell.", true)
   R:Section("Commands")
   para("/pt (or /proc, /procthis): this window.  /pt test: every rule's glow for 3 seconds.  " ..
     "/pt auras: the buffs and debuffs on you and your target with their spell IDs (out of combat).  " ..
