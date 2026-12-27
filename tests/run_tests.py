@@ -1677,5 +1677,26 @@ def _():
     local has = S.TargetDebuff("Stormstrike", true, 12); assert(has == false, "the second cast uses the last one")
     """
 
+@test("boxes (2.10.0): a border is at least one screen pixel at any UI scale, and keeps its colours when the scale changes")
+def _():
+    """
+    local scale = 0.71
+    PixelUtil = { GetNearestPixelSize = function(size, s, minPx) return math.max(minPx, math.floor(size * s + 0.5)) / s end }
+    local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    local info, col, bcol
+    f.GetEffectiveScale = function() return scale end
+    f.SetBackdrop = function(_, i) info = i; col, bcol = nil, nil end
+    f.SetBackdropColor = function(_, ...) col = { ... } end
+    f.GetBackdropColor = function() return unpack(col) end
+    f.SetBackdropBorderColor = function(_, ...) bcol = { ... } end
+    f.GetBackdropBorderColor = function() return unpack(bcol) end
+    NS.UI.Outline(f, { 0, 0, 0, 0.25 }, { 0.5, 0.5, 0.5, 1 })
+    assert(math.abs(info.edgeSize * scale - 1) < 1e-6, "one pixel, not 0.71 of one: " .. info.edgeSize)
+    assert(col[4] == 0.25 and bcol[1] == 0.5)
+    f:SetBackdropColor(1, 0, 0, 1)
+    scale = 1.2; f._scripts.OnShow(f)
+    assert(math.abs(info.edgeSize * scale - 1) < 1e-6 and col[1] == 1 and bcol[1] == 0.5, "new scale: same colours")
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

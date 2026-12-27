@@ -62,7 +62,7 @@ local function ColorChoice(parent, width, get, set, custom, withDefault, onChang
   t:SetPoint("LEFT", 0, 0)
   local sw = CreateFrame("Button", nil, f, "BackdropTemplate")
   sw:SetSize(18, 18); sw:SetPoint("LEFT", t, "RIGHT", 6, 0)
-  sw:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+  UI.Outline(sw, nil, { 0, 0, 0, 1 })
   local function rgb()
     local key = get()
     if key == nil then return nil end
@@ -427,7 +427,9 @@ local function BuildEditor(p)
         if j == 1 then w:SetPoint("TOPLEFT", 0, 0) else w:SetPoint("LEFT", chain[j - 1], "RIGHT", gap, 0) end
       end
       row.dot:ClearAllPoints()
-      row.dot:SetPoint("LEFT", chain[#chain], "RIGHT", 10, 0)
+      -- (after a check box's label, not the box: "Only ones in a fight" ran under the remove button)
+      local last = chain[#chain]
+      row.dot:SetPoint("LEFT", last == row.mine and row.mine.label or last, "RIGHT", 10, 0)
       row.dot:SetShown(not instant and not health and not isRule and not pet) -- these need no Cooldown Manager
       local tdebuff = a.unit == "target" and a.kind == "debuff"
       for _, w in ipairs(row.extra) do w:SetShown(tdebuff) end
@@ -449,8 +451,7 @@ local function BuildEditor(p)
   local function Box(g)
     local bx = CreateFrame("Frame", nil, p, "BackdropTemplate")
     bx:SetFrameLevel(math.max(1, p:GetFrameLevel()))
-    bx:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    bx:SetBackdropColor(0, 0, 0, 0.25); bx:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+    UI.Outline(bx, { 0, 0, 0, 0.25 }, { 0.5, 0.5, 0.5, 1 })
     bx.title = UI.Font(bx, "GameFontNormal", "Group " .. g)
     bx.title:SetPoint("TOPLEFT", 10, -9)
     bx.mode = UI.Toggle(p, 210, { { "all", "All of these must hold" }, { "any", "Any one of these is enough" } },
@@ -695,8 +696,7 @@ local function BuildList(p, top)
   local l = {}
   l.box = CreateFrame("Frame", nil, p, "BackdropTemplate")
   l.box:SetPoint("TOPLEFT", 7, top); l.box:SetSize(LIST_W, 380)
-  l.box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-  l.box:SetBackdropColor(0, 0, 0, 0.3); l.box:SetBackdropBorderColor(0.45, 0.45, 0.45, 0.8)
+  UI.Outline(l.box, { 0, 0, 0, 0.3 }, { 0.45, 0.45, 0.45, 0.8 })
   local scroll = CreateFrame("ScrollFrame", nil, l.box, "ScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
   local content = CreateFrame("Frame", nil, scroll)
@@ -864,6 +864,9 @@ end
 -- The rule editor: its own window over the settings, for the rule selected in the list
 local function BuildEditWindow()
   editWin = UI.Window("ProcThisRuleEditor", EW + 70, 640, "Edit Rule")
+  -- (2.10.0) it sits on the settings window: see-through, that window's list and buttons read
+  -- through its rows
+  editWin.solid:SetColorTexture(0.05, 0.045, 0.04, 0.97)
   local scroll = CreateFrame("ScrollFrame", nil, editWin, "ScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 20, -34); scroll:SetPoint("BOTTOMRIGHT", -34, 48)
   local content = CreateFrame("Frame", nil, scroll)

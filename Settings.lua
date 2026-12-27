@@ -284,13 +284,34 @@ function UI.Edit(parent, width, opt, placeholder, spells, numeric)
   return e
 end
 
+-- (2.10.0) A flat box with a thin border (bg / border: { r, g, b, a }). The border is one screen
+-- pixel, not one UI unit: below 100% UI scale a unit is less than a pixel, and an edge that falls
+-- between two pixels isn't drawn (a group box in the rule window lost its top edge). Worked out
+-- again each time it's shown, so a new UI scale is picked up; the colours it has stay.
+function UI.Outline(f, bg, border)
+  local function apply()
+    local px = 1
+    if PixelUtil and PixelUtil.GetNearestPixelSize and f.GetEffectiveScale then
+      px = tonumber(PixelUtil.GetNearestPixelSize(1, f:GetEffectiveScale() or 1, 1)) or 1
+    end
+    if f.outlinePx == px then return end
+    local r, g, b, a = f.outlinePx and f:GetBackdropColor()
+    local br, bg2, bb, ba = f.outlinePx and f:GetBackdropBorderColor()
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = px })
+    if r then f:SetBackdropColor(r, g, b, a) elseif bg then f:SetBackdropColor(unpack(bg)) end
+    if br then f:SetBackdropBorderColor(br, bg2, bb, ba) elseif border then f:SetBackdropBorderColor(unpack(border)) end
+    f.outlinePx = px
+  end
+  apply()
+  f:HookScript("OnShow", apply)
+end
+
 -- a colour square: click for the game's colour picker (Cancel puts the old colour back).
 -- color(): the { r, g, b } table to change; onChange after each change.
 function UI.Swatch(parent, color, onChange)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(20, 20)
-  b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-  b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+  UI.Outline(b, nil, { 0.6, 0.6, 0.6, 1 })
   b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
   b.Refresh = function() local c = color(); if c then b:SetBackdropColor(c[1], c[2], c[3], 1) end end
   b:SetScript("OnClick", function()
@@ -332,6 +353,7 @@ function UI.Window(name, width, height, title)
   local solid = f:CreateTexture(nil, "BACKGROUND", nil, -8)
   solid:SetColorTexture(0.05, 0.045, 0.04, 0.55)
   solid:SetPoint("TOPLEFT", 4, -4); solid:SetPoint("BOTTOMRIGHT", -4, 4)
+  f.solid = solid
   -- the one opened or clicked last comes to the front, whole (never interleaved with another)
   f:SetToplevel(true)
   f:HookScript("OnShow", function(self) self:Raise() end)
@@ -418,7 +440,7 @@ function UI.ShowBugReport(cfg, kind)
       icon:SetPoint("TOPLEFT", 40 + col * 290, -174 - row * 24)
       local t = UI.Font(w, "GameFontNormal")
       t:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-      t:SetWidth(255); t:SetWordWrap(false) -- (cut short, never into the next column)
+      t:SetWidth(230); t:SetWordWrap(false) -- (cut short, never into the next column or past the edge)
       w.stats[i] = { icon = icon, text = t }
     end
     w.inc = UI.Font(w, "GameFontHighlightSmall")
