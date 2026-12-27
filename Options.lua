@@ -60,7 +60,7 @@ local function ColorChoice(parent, width, get, set, custom, withDefault, onChang
   f:SetSize(width + 24, 22)
   local t = UI.Toggle(f, width, opts, { get, set }, function() f.Refresh(); onChange() end, tip)
   t:SetPoint("LEFT", 0, 0)
-  local sw = CreateFrame("Button", nil, f, "BackdropTemplate")
+  local sw = CreateFrame("Button", nil, f)
   sw:SetSize(18, 18); sw:SetPoint("LEFT", t, "RIGHT", 6, 0)
   UI.Outline(sw, nil, { 0, 0, 0, 1 })
   local function rgb()
@@ -449,7 +449,7 @@ local function BuildEditor(p)
   -- a group: a bordered box with its "All of these / Any of these" switch, its rows, and its own Add box
   e.boxes = {}
   local function Box(g)
-    local bx = CreateFrame("Frame", nil, p, "BackdropTemplate")
+    local bx = CreateFrame("Frame", nil, p)
     bx:SetFrameLevel(math.max(1, p:GetFrameLevel()))
     UI.Outline(bx, { 0, 0, 0, 0.25 }, { 0.5, 0.5, 0.5, 1 })
     bx.title = UI.Font(bx, "GameFontNormal", "Group " .. g)
@@ -694,7 +694,7 @@ end
 local rows = {}
 local function BuildList(p, top)
   local l = {}
-  l.box = CreateFrame("Frame", nil, p, "BackdropTemplate")
+  l.box = CreateFrame("Frame", nil, p)
   l.box:SetPoint("TOPLEFT", 7, top); l.box:SetSize(LIST_W, 380)
   UI.Outline(l.box, { 0, 0, 0, 0.3 }, { 0.45, 0.45, 0.45, 0.8 })
   local scroll = CreateFrame("ScrollFrame", nil, l.box, "ScrollFrameTemplate")

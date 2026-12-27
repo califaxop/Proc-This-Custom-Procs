@@ -1677,25 +1677,37 @@ def _():
     local has = S.TargetDebuff("Stormstrike", true, 12); assert(has == false, "the second cast uses the last one")
     """
 
-@test("boxes (2.10.0): a border is at least one screen pixel at any UI scale, and keeps its colours when the scale changes")
+@test("boxes (2.10.0): borders are four lines one screen pixel thick, pixel snapping off (they came and went while scrolling); colours kept on a new UI scale")
 def _():
     """
     local scale = 0.71
     PixelUtil = { GetNearestPixelSize = function(size, s, minPx) return math.max(minPx, math.floor(size * s + 0.5)) / s end }
-    local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    local info, col, bcol
+    local made = {}
+    local f = CreateFrame("Frame", nil, UIParent)
     f.GetEffectiveScale = function() return scale end
-    f.SetBackdrop = function(_, i) info = i; col, bcol = nil, nil end
-    f.SetBackdropColor = function(_, ...) col = { ... } end
-    f.GetBackdropColor = function() return unpack(col) end
-    f.SetBackdropBorderColor = function(_, ...) bcol = { ... } end
-    f.GetBackdropBorderColor = function() return unpack(bcol) end
+    f.CreateTexture = function(_, _, layer)
+      local t = { layer = layer, pts = {} }
+      t.SetSnapToPixelGrid = function(_, v) t.snap = v end
+      t.SetTexelSnappingBias = function(_, v) t.bias = v end
+      t.SetColorTexture = function(_, r, g, b, a) t.col = { r, g, b, a } end
+      t.SetAllPoints = function() end
+      t.ClearAllPoints = function() t.pts = {} end
+      t.SetPoint = function(_, p) t.pts[#t.pts + 1] = p end
+      t.SetHeight = function(_, h) t.h = h end
+      t.SetWidth = function(_, w) t.w = w end
+      made[#made + 1] = t
+      return t
+    end
     NS.UI.Outline(f, { 0, 0, 0, 0.25 }, { 0.5, 0.5, 0.5, 1 })
-    assert(math.abs(info.edgeSize * scale - 1) < 1e-6, "one pixel, not 0.71 of one: " .. info.edgeSize)
-    assert(col[4] == 0.25 and bcol[1] == 0.5)
+    assert(#made == 5, "a fill and four lines")
+    for _, t in ipairs(made) do assert(t.snap == false and t.bias == 0, "snapping off on every piece") end
+    local top, left = made[2], made[4]
+    assert(math.abs(top.h * scale - 1) < 1e-6 and math.abs(left.w * scale - 1) < 1e-6, "one pixel, not 0.71 of one")
+    assert(made[1].col[4] == 0.25 and top.col[1] == 0.5)
     f:SetBackdropColor(1, 0, 0, 1)
     scale = 1.2; f._scripts.OnShow(f)
-    assert(math.abs(info.edgeSize * scale - 1) < 1e-6 and col[1] == 1 and bcol[1] == 0.5, "new scale: same colours")
+    assert(math.abs(top.h * scale - 1) < 1e-6 and made[1].col[1] == 1 and top.col[1] == 0.5, "new scale: same colours")
+    local r = f:GetBackdropColor(); assert(r == 1)
     """
 
 print(f"\n{count - len(failures)}/{count} passed")

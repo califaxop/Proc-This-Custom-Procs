@@ -7,7 +7,7 @@
 - We've added the Enemies condition: [Enemies] [>=] [3] holds while at least 3 enemies in a fight have a nameplate showing (turn on enemy nameplates; it counts as far as nameplates show). When the game hides some nameplates from addons and they could change the answer, it says it can't tell rather than guess.
 - We've fixed Copy to this character (Settings) running past the edge of the window; it now sits under the list, and the list is wider for long character and realm names.
 - We've fixed a debuff's charges going down twice for one cast when two of your rules watched the same debuff.
-- We've fixed group boxes in the rule window losing an edge at some UI scales (their borders are now always a full screen pixel), and made the rule window's background solid so the settings window behind it no longer shows through.
+- We've fixed the edges of the rule window's group boxes disappearing at some UI scales and while scrolling (they're now drawn one screen pixel thick, as Blizzard draws its own borders), and made the rule window's background solid so the settings window behind it no longer shows through.
 
 ## 2.9.1
 

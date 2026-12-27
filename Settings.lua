@@ -284,24 +284,46 @@ function UI.Edit(parent, width, opt, placeholder, spells, numeric)
   return e
 end
 
--- (2.10.0) A flat box with a thin border (bg / border: { r, g, b, a }). The border is one screen
--- pixel, not one UI unit: below 100% UI scale a unit is less than a pixel, and an edge that falls
--- between two pixels isn't drawn (a group box in the rule window lost its top edge). Worked out
--- again each time it's shown, so a new UI scale is picked up; the colours it has stay.
+-- (2.10.0) A flat box with a thin border (bg / border: { r, g, b, a }), drawn with four plain
+-- textures rather than a backdrop. Seen in game: a 1-unit backdrop edge is thinner than a screen
+-- pixel below 100% UI scale, and even a full-pixel one came and went while the rule window
+-- scrolled, as the game's pixel snapping moved its two sides onto the same pixel row. So, as
+-- Blizzard's own borders do (NineSlice.lua): each line is one screen pixel thick, with pixel
+-- snapping off, and a line one pixel thick always covers exactly one row of pixels wherever it
+-- sits. Its thickness is worked out again whenever it's shown (a new UI scale).
+-- SetBackdropColor / SetBackdropBorderColor keep working on it.
+local function NoSnap(t)
+  if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+  if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+end
 function UI.Outline(f, bg, border)
+  local fill = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  fill:SetAllPoints(); NoSnap(fill)
+  local lines = {}
+  for i = 1, 4 do lines[i] = f:CreateTexture(nil, "BORDER", nil, 7); NoSnap(lines[i]) end
+  local col, bcol = bg or { 0, 0, 0, 0 }, border or { 0, 0, 0, 1 }
+  f.SetBackdropColor = function(_, r, g, b, a) col = { r, g, b, a or 1 }; fill:SetColorTexture(r, g, b, a or 1) end
+  f.SetBackdropBorderColor = function(_, r, g, b, a)
+    bcol = { r, g, b, a or 1 }
+    for _, t in ipairs(lines) do t:SetColorTexture(r, g, b, a or 1) end
+  end
+  f.GetBackdropColor = function() return unpack(col) end
+  f.GetBackdropBorderColor = function() return unpack(bcol) end
   local function apply()
     local px = 1
     if PixelUtil and PixelUtil.GetNearestPixelSize and f.GetEffectiveScale then
       px = tonumber(PixelUtil.GetNearestPixelSize(1, f:GetEffectiveScale() or 1, 1)) or 1
     end
     if f.outlinePx == px then return end
-    local r, g, b, a = f.outlinePx and f:GetBackdropColor()
-    local br, bg2, bb, ba = f.outlinePx and f:GetBackdropBorderColor()
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = px })
-    if r then f:SetBackdropColor(r, g, b, a) elseif bg then f:SetBackdropColor(unpack(bg)) end
-    if br then f:SetBackdropBorderColor(br, bg2, bb, ba) elseif border then f:SetBackdropBorderColor(unpack(border)) end
     f.outlinePx = px
+    local top, bottom, left, right = lines[1], lines[2], lines[3], lines[4]
+    for _, t in ipairs(lines) do t:ClearAllPoints() end
+    top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(px)
+    bottom:SetPoint("BOTTOMLEFT"); bottom:SetPoint("BOTTOMRIGHT"); bottom:SetHeight(px)
+    left:SetPoint("TOPLEFT", 0, -px); left:SetPoint("BOTTOMLEFT", 0, px); left:SetWidth(px)
+    right:SetPoint("TOPRIGHT", 0, -px); right:SetPoint("BOTTOMRIGHT", 0, px); right:SetWidth(px)
   end
+  f:SetBackdropColor(unpack(col)); f:SetBackdropBorderColor(unpack(bcol))
   apply()
   f:HookScript("OnShow", apply)
 end
@@ -309,7 +331,7 @@ end
 -- a colour square: click for the game's colour picker (Cancel puts the old colour back).
 -- color(): the { r, g, b } table to change; onChange after each change.
 function UI.Swatch(parent, color, onChange)
-  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  local b = CreateFrame("Button", nil, parent)
   b:SetSize(20, 20)
   UI.Outline(b, nil, { 0.6, 0.6, 0.6, 1 })
   b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
