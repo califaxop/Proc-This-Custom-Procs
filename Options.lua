@@ -163,7 +163,7 @@ local function BuildEditor(p)
   e.rankOpts = { { "any", "Any rank" } }
   e.rank = UI.Selector(p, 170, e.rankOpts, { function() local r = Rule(); return r and r.rank or "any" end,
     function(v) local r = Rule(); if r then r.rank = (v ~= "any") and v or nil; ui.Refresh(); Changed() end end }, nil,
-    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Max rank: your highest, and it follows when you learn a new one. Click to switch; right-click to go back.")
+    "Which rank glows: only buttons with that rank on them. Any rank: every rank of it. Max rank: your highest, and it follows when you learn a new one. Click to choose from the list.")
   e.spellNote = UI.Note(p, "Type it, or drag it from your spellbook or bags (trinkets, potions...). A rank glows only the buttons with that rank.")
   e.spellNote:SetWidth(EW)
 
@@ -209,7 +209,7 @@ local function BuildEditor(p)
   e.lColorL = label("Colour")
   e.color = ColorChoice(p, 140, lookField("color")[1], lookField("color")[2],
     function() local r = Rule(); if not r then return nil end; r.colorCustom = r.colorCustom or { 1, 1, 1 }; return r.colorCustom end,
-    false, function() ns.Glow.Restyle() end, "This rule's glow colour. Click to switch; click the swatch for any colour.")
+    false, function() ns.Glow.Restyle() end, "This rule's glow colour. Click to choose from the list; click the swatch for any colour.")
   e.lookParts[#e.lookParts + 1] = e.color
   e.styleOpts = { { "glow", "Just the glow" }, { "shine", "Glow + shine" }, { "burst", "Blizzard burst" } }
   e.motionOpts = { { "steady", "Steady" }, { "pulse", "Pulse" } }
@@ -217,23 +217,23 @@ local function BuildEditor(p)
   e.alphaOpts = { { 0.4, "40%" }, { 0.6, "60%" }, { 0.8, "80%" }, { 1, "100%" } }
   e.lStyleL = label("When it starts")
   e.style = UI.Toggle(p, 140, e.styleOpts, lookField("startStyle"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How the glow starts: just the glow, a brief shine, or Blizzard's burst. Click to switch.")
+    "How the glow starts: just the glow, a brief shine, or Blizzard's burst. Click to choose from the list.")
   e.lMotionL = label("While it's on")
   e.motion = UI.Toggle(p, 120, e.motionOpts, lookField("motion"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "Steady, or a gentle pulse. Click to switch.")
+    "Steady, or a gentle pulse. Click to choose from the list.")
   e.lSizeL = label("Size")
   e.size = UI.Toggle(p, 140, e.sizeOpts, lookField("scale"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How big the glow is around the button. Click to switch.")
+    "How big the glow is around the button. Click to choose from the list.")
   -- with EllesmereUI: its glow styles too
   e.lGlowL = label("Glow")
   e.glowType = UI.Toggle(p, 140, ns.EUI_GLOWS, { function() local r = Rule(); return r and r.glowType or "blizzard" end,
     function(v) local r = Rule(); if r then r.glowType = v end end }, function() ns.Glow.Restyle(); ui.Refresh() end,
-    "With EllesmereUI: Proc This!'s glow, or one of EllesmereUI's (pixel lines, autocast shine, GCD ants...). Click to switch. " ..
+    "With EllesmereUI: Proc This!'s glow, or one of EllesmereUI's (pixel lines, autocast shine, GCD ants...). Click to choose from the list. " ..
     "On EllesmereUI's shaped buttons it's always its shape glow.")
   e.lookParts[#e.lookParts + 1] = e.glowType
   e.lAlphaL = label("Intensity")
   e.alpha = UI.Toggle(p, 120, e.alphaOpts, lookField("alpha"), function() ns.Glow.Restyle(); ui.Refresh() end,
-    "How strong the glow is. Click to switch.")
+    "How strong the glow is. Click to choose from the list.")
   for _, w in ipairs({ e.style, e.motion, e.size, e.alpha }) do e.lookParts[#e.lookParts + 1] = w end
   e.lookTest = UI.Button(p, "Test glow", 90, function() ns.Glow.Test(3) end)
   e.lookParts[#e.lookParts + 1] = e.lookTest
@@ -275,22 +275,22 @@ local function BuildEditor(p)
         local a = A(); if not a then return end
         if v == "friend" or v == "enemy" then a.unit, a.reaction = "target", v else a.unit, a.reaction = v, nil end
       end }, refresh,
-      "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to switch; right-click to go back.")
+      "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to choose from the list.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air) or Pet (your pet is out and alive). Click to switch; right-click to go back.")
+      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air) or Pet (your pet is out and alive). Click to choose from the list.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
-    row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to switch.")
+    row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to choose from the list.")
     -- for Spell rows, after the spell: usable now or not
     row.umode = UI.Toggle(row, 80, UMODES, Field(A, "mode"), refresh,
-      "Usable: glow while the spell is castable and off cooldown. Not usable: while it's on cooldown, or you can't cast it (not enough mana, not known). Click to switch.")
+      "Usable: glow while the spell is castable and off cooldown. Not usable: while it's on cooldown, or you can't cast it (not enough mana, not known). Click to choose from the list.")
     -- for Rule rows, after the rule: Active / Inactive
     row.rmode = UI.Toggle(row, 70, RMODES, Field(A, "mode"), refresh,
-      "Glow while the rule you pick is active (its conditions are met right now), or while it's inactive. Click to switch.")
-    row.mode = UI.Toggle(row, 70, MODES, Field(A, "mode"), refresh, "Active: glow while it's on. Inactive: while it's missing. Click to switch.")
+      "Glow while the rule you pick is active (its conditions are met right now), or while it's inactive. Click to choose from the list.")
+    row.mode = UI.Toggle(row, 70, MODES, Field(A, "mode"), refresh, "Active: glow while it's on. Inactive: while it's missing. Click to choose from the list.")
     -- for number rows (Health, Mana, Combo Points, Rage, Energy): the comparison, then the number
     row.op = UI.Toggle(row, 40, OPMODES, { function() return ns.State.Op(A()) end,
       function(v) local a = A(); if a then a.op = v end end }, refresh,
-      "Compare with the number: > more than, >= at least, < less than, <= at most, = exactly. Click to switch; right-click to go back.")
+      "Compare with the number: > more than, >= at least, < less than, <= at most, = exactly. Click to choose from the list.")
     row.pct = UI.Edit(row, 40, { function() local a = A(); return a and (a.pct or 40) end,
       function(v)
         local a = A()
@@ -306,7 +306,7 @@ local function BuildEditor(p)
     row.ruleOpts = {}
     row.ruleSel = UI.Toggle(row, 200, row.ruleOpts, { function() local a = A(); return a and a.rule end,
       function(v) local a = A(); if a then a.rule = v end end }, refresh,
-      "Which rule: click to step through your rules. It's active while its own conditions are met (whether or not its spell is on your bars).")
+      "Which rule: click to choose one of your rules. It's active while its own conditions are met (whether or not its spell is on your bars).")
     row.name = UI.Edit(row, 116, { function() local a = A(); return a and a.name end,
       function(v) local a = A(); if a then a.name = v; refresh() end end }, "the spell itself", true)
     row.dot = CreateFrame("Frame", nil, row)
@@ -416,7 +416,7 @@ local function BuildEditor(p)
     bx.mode = UI.Toggle(p, 210, { { "all", "All of these must hold" }, { "any", "Any one of these is enough" } },
       { function() local r = Rule(); return r and r.groupModes and r.groupModes[g] or "all" end,
         function(v) local r = Rule(); if r then r.groupModes = r.groupModes or {}; r.groupModes[g] = v end end },
-      function() ui.Refresh(); Changed() end, "How the rows in this group combine. Click to switch.")
+      function() ui.Refresh(); Changed() end, "How the rows in this group combine. Click to choose from the list.")
     bx.mode:SetPoint("LEFT", bx.title, "RIGHT", 10, 0)
     local name = ""
     bx.add = UI.Edit(p, 200, { function() return name end, function(v) name = v end }, "Add to this group: name or ID", true)
@@ -691,7 +691,7 @@ local function BuildList(p, top)
   for _, t in ipairs(ns.TEMPLATES) do tplOpts[#tplOpts + 1] = { t[1], t[2] } end
   local tl = UI.Font(p, "GameFontNormal", "From a template")
   tl:SetPoint("TOPLEFT", l.remove, "BOTTOMLEFT", 0, -20)
-  local tplTip = { "Start a rule from a pattern: click to step through them (right-click to go back), then + to add it and type the spell." }
+  local tplTip = { "Start a rule from a pattern: click to choose one, then + to add it and type the spell." }
   for _, t in ipairs(ns.TEMPLATES) do tplTip[#tplTip + 1] = format("%s: glows while %s.", t[2], t[4]) end
   l.tpl = UI.Toggle(p, 130, tplOpts, { function() return tpl end, function(v) tpl = v end }, nil, table.concat(tplTip, "\n"))
   l.tpl:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, -6)
@@ -995,7 +995,7 @@ local function PageHelp(p, R)
     cdm:SetText(on and "|cff60ff60Cooldown Manager: on|r" or "|cffff6060Cooldown Manager: off. Turn it on in Options > Gameplay Enhancements.|r")
   end })
   R:Section("Conditions")
-  para("Every condition reads the same way, left to right: what kind, on whom, what, and its state. [Debuff] [Any Target] [Stormstrike] [Active]: glows while your Stormstrike debuff is on your target. [Rule] [Lightning Bolt] [Inactive]: while your Lightning Bolt rule isn't active. Click any part to switch it.", true)
+  para("Every condition reads the same way, left to right: what kind, on whom, what, and its state. [Debuff] [Any Target] [Stormstrike] [Active]: glows while your Stormstrike debuff is on your target. [Rule] [Lightning Bolt] [Inactive]: while your Lightning Bolt rule isn't active. Click any part to choose from a list.", true)
   para("Groups: each group needs all of its rows, or any one of them (its switch). Groups are joined by AND (every group) or OR (any group). " ..
     "Example: Group 1 (Any of these): Buff X, Buff Y  AND  Group 2 (All of these): Debuff Z, Debuff Y.", true)
   para("Rule rows: another of your rules is active (its conditions are met right now) or isn't. Example: Earth Shock glows while your Flame Shock rule is inactive. A rule can't depend on itself, and rules that depend on each other in a loop never glow.", true)

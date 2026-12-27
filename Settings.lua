@@ -107,16 +107,34 @@ function UI.Slider(parent, width, minV, maxV, step, opt, fmt, onChange, factor)
   return s
 end
 
--- a choice of options { value, label } on a red button: click for the next, right-click for the previous
+-- a choice of options { value, label } on a red button: a click opens the list to pick from (2.10.0,
+-- the game's own menu; on a client without it, a click steps to the next and a right-click back)
+local MENU_SCROLL = 360 -- a longer list scrolls (the rules a Rule row can pick)
 function UI.Toggle(parent, width, options, opt, onChange, tip)
   local get, set = opt[1], opt[2]
   local b
-  b = UI.Button(parent, "", width, function(_, mouse)
+  local function pick(v)
+    set(v); b.Refresh()
+    if onChange then onChange() end
+  end
+  b = UI.Button(parent, "", width, function(self, mouse)
+    if #options == 0 then return end
+    if MenuUtil and MenuUtil.CreateContextMenu then
+      MenuUtil.CreateContextMenu(self, function(_, root)
+        if #options > 15 and root.SetScrollMode then root:SetScrollMode(MENU_SCROLL) end
+        for _, o in ipairs(options) do
+          root:CreateRadio(o[2], function(v) return v == get() end, function(v)
+            pick(v)
+            return MenuResponse and MenuResponse.Close or nil
+          end, o[1])
+        end
+      end)
+      return
+    end
     local i = 1
     for k, o in ipairs(options) do if o[1] == get() then i = k end end
     i = (i - 1 + (mouse == "RightButton" and -1 or 1)) % #options + 1
-    set(options[i][1]); b.Refresh()
-    if onChange then onChange() end
+    pick(options[i][1])
   end)
   b.tip = tip
   b.Refresh = function() for _, o in ipairs(options) do if o[1] == get() then b:SetText(o[2]) end end end
@@ -425,7 +443,7 @@ function UI.Rows(p, opts)
   end
   function R.Toggle(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)
-    return Place(row, UI.Toggle(row, width, options, opt, onChange, "Click for the next, right-click for the previous."))
+    return Place(row, UI.Toggle(row, width, options, opt, onChange, "Click to choose from the list."))
   end
   function R.Selector(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)
