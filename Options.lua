@@ -111,7 +111,7 @@ local UNITS = { { "player", "Self" }, { "target", "Any Target" }, { "friend", "F
 local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
   { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" },
   { "totem", "Totem" }, { "pet", "Pet" }, -- (2.9.0)
-  { "enemies", "Enemies Nearby" } } -- (2.10.0)
+  { "enemies", "Enemies" } } -- (2.10.0: how many have a nameplate showing)
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
 local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
@@ -304,7 +304,7 @@ local function BuildEditor(p)
       end }, refresh,
       "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to choose from the list.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air), Pet (your pet is out and alive) or Enemies Nearby (how many enemies have a nameplate showing). Click to choose from the list.")
+      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air), Pet (your pet is out and alive) or Enemies (how many enemies nearby have a nameplate showing). Click to choose from the list.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
     row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to choose from the list.")
     -- for Spell rows, after the spell: usable now or not
@@ -986,7 +986,7 @@ function ns.OnSpecChanged()
   if ns.RotationUI then ns.RotationUI.Refresh() end
 end
 
-local function PageSettings(_, R)
+local function PageSettings(p, R)
   local function S(key) return { function() return ns.db[key] end, function(v) ns.db[key] = v end } end
   R:Section("Timing")
   R:Slider("A melee hit on me counts for", 1, 10, 1, S("meleeWindow"), function(v) return v .. " s" end, Changed,
@@ -1036,9 +1036,11 @@ local function PageSettings(_, R)
   R:Section("Rules on other characters")
   local here = R:Note("")
   local others, pick = {}, nil
-  local from, row = R:Toggle("Copy from", 260, others, { function() return pick end, function(v) pick = v end }, nil,
+  local from = R:Toggle("Copy from", 380, others, { function() return pick end, function(v) pick = v end }, nil,
     "Which character's rules to copy (each talent spec's list on its own, this character's other one too).")
-  local copy = UI.Button(row, "Copy to this character", 170, function()
+  -- (2.10.0: under the list, on a row of its own: beside it, it ran past the page's edge)
+  local cy = R:Space(34)
+  local copy = UI.Button(p, "Copy to this character", 180, function()
     local src = pick and ns.RulesOf(pick)
     if not src then return end
     local n = ns.AddRuleCopies(src)
@@ -1048,7 +1050,7 @@ local function PageSettings(_, R)
     if ui then ui.Refresh() end
     Changed(); from.Refresh()
   end)
-  copy:SetPoint("LEFT", from, "RIGHT", 8, 0)
+  copy:SetPoint("TOPLEFT", p, "TOPLEFT", R.ctrl, cy - 4)
   R:Note("Copies are added to this character's rules (nothing is replaced); remove the ones you don't need under Rules.")
   local r0 = from.Refresh
   from.Refresh = function()
@@ -1106,7 +1108,7 @@ local function PageHelp(p, R)
   para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
   para("With dual specialization, each talent spec has its own list: Primary talents keep the rules you had, Secondary talents start empty. Your bars follow the active spec's rules and switch when you do. Rules > Rules for shows either list to edit; Settings > Copy from copies rules from one to the other.", true)
-  para("Enemies Nearby rows: how many enemies have a nameplate showing (turn on enemy nameplates), only ones in a fight unless you untick it; counted as far as nameplates show. Example: Chain Lightning glows at >= 3 enemies. When the game hides some nameplates and they could change the answer, the row can't tell.", true)
+  para("Enemies rows: how many enemies have a nameplate showing (turn on enemy nameplates), only ones in a fight unless you untick it; counted as far as nameplates show. Example: Chain Lightning glows at >= 3 enemies. When the game hides some nameplates and they could change the answer, the row can't tell.", true)
   R:Section("Rotations")
   para("A rotation is a priority list of your spells: the highest step whose conditions hold glows on your bars, in the rotation's colour, and nothing under it. Make one on the Rotations page: + Add step opens the rule window for its spell and conditions. Each talent spec has its own rotations; one at a time is on your bars. Switch with a key binding (Key Bindings > AddOns > Proc This!: Next rotation, Rotation glow on / off) or /pt rotation <name>. Nothing is cast for you: it shows which button to press.")
   R:Section("Commands")
