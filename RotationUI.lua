@@ -108,7 +108,7 @@ function RUI.Page(p, R)
   end }, function() RUI.Refresh() end,
     "Each talent spec has its own rotations. Your bars follow the active spec's; you can look at and edit the other's here.")
   P.spec = Track(spec)
-  P.specNote = UI.Note(specRow, ""); P.specNote:SetPoint("LEFT", spec, "RIGHT", 10, 0)
+  P.specNote = UI.Note(specRow, "", 190); P.specNote:SetPoint("LEFT", spec, "RIGHT", 10, 0)
 
   -- the one on your bars
   P.activeOpts = { { false, "None" } }
@@ -118,31 +118,33 @@ function RUI.Page(p, R)
 
   -- the one you're editing, and New / Duplicate / Delete / Share
   P.editOpts = {}
-  local edit, editRow = R:Toggle("Edit", 220, P.editOpts, { function() local r = Cur(); return r and r.id or false end,
+  local edit = R:Toggle("Edit", 220, P.editOpts, { function() local r = Cur(); return r and r.id or false end,
     function(v) selId = v or nil; selStep = 1 end }, function() RUI.Refresh() end, "The rotation shown below.")
   P.edit = Track(edit)
-  P.new = UI.Button(editRow, "New", 60, function()
+  -- (its buttons on a row of their own, under it: beside it they don't fit the page)
+  local by = R:Space(34)
+  P.new = UI.Button(p, "New", 70, function()
     local r = Rot.New(nil, Spec())
     if not r then ns.Print(format("%d rotations at most per talent spec.", Rot.MAX_ROTATIONS)); return end
     selId, selStep = r.id, 1
     Changed()
   end)
   P.new.tip = "A new, empty rotation for these talents (the first one goes on your bars)."
-  P.new:SetPoint("LEFT", edit, "RIGHT", 8, 0)
-  P.dup = UI.Button(editRow, "Duplicate", 84, function()
+  P.new:SetPoint("TOPLEFT", p, "TOPLEFT", R.ctrl, by - 4)
+  P.dup = UI.Button(p, "Duplicate", 90, function()
     local r = Cur(); if not r then return end
     local c = Rot.Duplicate(r, Spec())
     if c then selId = c.id; Changed() end
   end)
   P.dup.tip = "A copy of this rotation, to change into another (an AoE one, say)."
   P.dup:SetPoint("LEFT", P.new, "RIGHT", 4, 0)
-  P.del = UI.Button(editRow, "Delete", 70, function()
+  P.del = UI.Button(p, "Delete", 76, function()
     local r = Cur(); if not r then return end
     UI.Confirm("ProcThisConfirm", format("Delete the rotation |cffffd200%s|r and its %d step%s?", r.name, #r.steps, #r.steps == 1 and "" or "s"),
       function() Rot.Remove(r, Spec()); selId, selStep = nil, 1; Changed() end)
   end)
   P.del:SetPoint("LEFT", P.dup, "RIGHT", 4, 0)
-  P.share = UI.Button(editRow, "Share...", 76, OpenShare)
+  P.share = UI.Button(p, "Share...", 84, OpenShare)
   P.share.tip = "Export rotations as text to paste into another game, or import one someone sent you."
   P.share:SetPoint("LEFT", P.del, "RIGHT", 4, 0)
 
@@ -248,8 +250,8 @@ function RUI.Refresh()
   for i, o in ipairs(P.specOpts) do o[2] = ns.SPEC_NAMES[i] .. " talents" .. (i == act and " (active)" or "") end
   local dual = ns.HasDualSpec()
   P.spec.SetActive(dual)
-  P.specNote:SetText((not dual and "Dual specialization isn't unlocked on this character.")
-    or (s == act and "Your bars follow these talents' rotation now." or "Glows once you switch to these talents."))
+  P.specNote:SetText((not dual and "No dual specialization.")
+    or (s == act and "" or "Glows after a talent swap."))
   -- the lists of rotations
   local list = Rot.List(s)
   wipe(P.activeOpts); P.activeOpts[1] = { false, "None" }
