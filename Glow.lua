@@ -446,6 +446,21 @@ function G.CheckAura(rule, a)
     end
     if re ~= a.reaction then return R.FALSE, "your target isn't " .. S.REACTION_WORDS[a.reaction] end
   end
+  if a.kind == "enemies" then
+    -- (2.10.0) Enemies nearby: [Enemies Nearby] [>=] [3], counted from nameplates (State.Enemies).
+    -- Enemies the game hides may or may not count: decided only when they can't change the answer.
+    local op, want = S.Op(a), math.max(0, math.min(S.MAX_PLATES, math.floor(tonumber(a.pct) or 3)))
+    local n, unsure, why = G.Once("enemies|" .. tostring(a.mine ~= false), S.Enemies, a.mine ~= false)
+    if not n then return R.UNKNOWN, why end
+    local lo = S.OpMeets(op, n, want)
+    for v = n + 1, n + unsure do
+      if S.OpMeets(op, v, want) ~= lo then
+        return R.UNKNOWN, format("%d enemies counted, %d more the game hides from addons", n, unsure)
+      end
+    end
+    if lo then return R.TRUE end
+    return R.FALSE, format("%d enem%s nearby (needs %s %d)", n, n == 1 and "y" or "ies", S.OPS[op], want)
+  end
   if a.kind == "health" or a.kind == "mana" then
     local what = a.kind
     local unit = (a.unit == "target") and "target" or "player"
@@ -755,8 +770,11 @@ function G.Update()
   G.NewPass()
   local list = Buttons()
   local rules = G.Rules()
+  -- (2.10.0) the rotation on your bars (Rotation.lua): its step to press next glows too
+  local rot = ns.Rotation and ns.Rotation.Current()
+  G.lastChain = nil
   -- no rules: hide whatever still glows once, then there's nothing to do
-  if #rules == 0 then
+  if #rules == 0 and not rot then
     if not idle then for _, b in ipairs(list) do Hide(b) end; idle = true end
     return
   end
@@ -797,6 +815,30 @@ function G.Update()
           terms[name] = tl
           for _, t in ipairs(set) do
             local c = { rule = rule }
+            for i, g in ipairs(t) do c[i] = g end
+            tl[#tl + 1] = c
+          end
+        end
+      end
+    end
+  end
+  -- the rotation's next step, after the rules (a rule glowing the same spell keeps its look). Every
+  -- step is worked out, on your bars or not: a step above decides what comes after it
+  if rot and not testing then
+    local chain = ns.Rotation.Chain(rot, G.Evaluate, InvertGate, ns.Rotation.channeling)
+    G.lastChain = chain
+    for _, e in ipairs(chain) do
+      local spell = ns.RuleSpellName(e.rule)
+      local name = spell and (spell .. "|" .. (ns.RuleRank(e.rule) or "*"))
+      nRules = nRules + 1
+      Watch(e.rule, e.eff, e.effWhy)
+      if name and not plain[name] then
+        if e.eff == R.TRUE then plain[name] = { { rule = e.rule } }
+        elseif e.eff == R.GATED and e.effSet then
+          local tl = terms[name] or {}
+          terms[name] = tl
+          for _, t in ipairs(e.effSet) do
+            local c = { rule = e.rule }
             for i, g in ipairs(t) do c[i] = g end
             tl[#tl + 1] = c
           end
@@ -893,6 +935,9 @@ function G.Init()
     pcall(ev.RegisterUnitEvent, ev, e, "player")
   end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player", "target")
+  -- (2.10.0) Enemies Nearby rows (nameplates come and go), a rotation's channel guard
+  for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, e in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   pcall(ev.RegisterUnitEvent, ev, "UNIT_FACTION", "target") -- (2.7.0: friendly / enemy can change: a duel, mind control)
   -- health rows (outside combat: read; in combat: the game re-applies the curve when we update)
   pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "player", "target")
@@ -907,6 +952,8 @@ function G.Init()
       S.OnSent(a2, a3)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
       S.OnCast(a3, a2)
+    elseif event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+      if ns.Rotation then ns.Rotation.OnChannel(event == "UNIT_SPELLCAST_CHANNEL_START") end
     elseif event == "PLAYER_TARGET_CHANGED" then
       S.OnTargetChanged()
     elseif event == "PLAYER_REGEN_ENABLED" then

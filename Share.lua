@@ -139,7 +139,7 @@ local function In(set) return function(v) return set[v] == true end end
 local AURA_FIELDS = {
   name = Text(200), usedBy = Text(200),
   unit = In(OneOf("player", "target")), reaction = In(OneOf("friend", "enemy")),
-  kind = In(OneOf("buff", "debuff", "instant", "usable", "health", "mana", "combo", "rage", "energy", "rule", "totem", "pet")),
+  kind = In(OneOf("buff", "debuff", "instant", "usable", "health", "mana", "combo", "rage", "energy", "rule", "totem", "pet", "enemies")),
   mode = In(OneOf("present", "missing")),
   op = In(OneOf("gt", "ge", "lt", "le", "eq")),
   hpMode = In(OneOf("below", "above", "atleast", "atmost")), cpMode = In(OneOf("below", "above", "atleast", "atmost")),
@@ -152,6 +152,7 @@ local RULE_FIELDS = {
   melee = Bool, usable = Bool, ready = Bool, control = Bool, combat = Bool, proc = Bool,
   color = Text(20), startStyle = Text(20), motion = Text(20), glowType = Text(40),
   scale = Number(0.3, 4), alpha = Number(0, 1), join = In(OneOf("and", "or")),
+  channel = Bool, -- (2.10.0: a rotation step that may glow while you channel)
 }
 
 -- a rule as read from the text -> a clean rule (only known fields, each checked; the rest from the
@@ -230,4 +231,74 @@ function Share.Import(text)
   end
   if #rules == 0 then return nil, "no rules in it" end
   return rules
+end
+
+-- Rotations (2.10.0) ------------------------------------------------------------------------
+-- The same text, "PTR1:" and the rotations: each rotation's own fields checked like a rule's, each
+-- of its steps cleaned as a rule is (a step is a rule: its spell, conditions and checks).
+local ROT_PREFIX = "PTR1:"
+local ROT_FIELDS = {
+  name = Text(60), guard = Bool,
+  color = Text(20), startStyle = Text(20), motion = Text(20), glowType = Text(40),
+  scale = Number(0.3, 4), alpha = Number(0, 1),
+}
+local function CleanRotation(x)
+  if type(x) ~= "table" then return nil end
+  local r = ns.Copy(ns.NEW_ROTATION)
+  for k, ok in pairs(ROT_FIELDS) do if x[k] ~= nil and ok(x[k]) then r[k] = x[k] end end
+  if type(x.colorCustom) == "table" then
+    local c = {}
+    for i = 1, 3 do local v = x.colorCustom[i]; c[i] = (type(v) == "number" and v >= 0 and v <= 1) and v or 1 end
+    r.colorCustom = c
+  end
+  r.steps = {}
+  if type(x.steps) == "table" then
+    for i = 1, (ns.Rotation and ns.Rotation.MAX_STEPS or 20) do
+      local s = x.steps[i]
+      if s == nil then break end
+      local c = CleanRule(s)
+      if c then
+        -- (a step's own: no look, and its defaults are a step's)
+        for k in pairs(ns.Rotation and ns.Rotation.LOOK or {}) do c[k] = nil end
+        c.id = nil
+        for k, v in pairs(ns.NEW_STEP) do if s[k] == nil and k ~= "auras" then c[k] = ns.Copy(v) end end
+        c.channel = s.channel == true
+        r.steps[#r.steps + 1] = c
+      end
+    end
+  end
+  return r
+end
+
+-- rotations as text (their ids left out: an import gets new ones)
+function Share.ExportRotations(list)
+  local pick = {}
+  for _, r in ipairs(list or {}) do
+    local c = ns.Copy(r)
+    c.id = nil
+    pick[#pick + 1] = c
+  end
+  local out = { ROT_PREFIX }
+  Write(pick, out)
+  return table.concat(out)
+end
+
+-- text -> clean rotations, or nil and why
+function Share.ImportRotations(text)
+  if type(text) ~= "string" then return nil, "nothing to import" end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  if #text > MAX_LEN then return nil, "the text is too long" end
+  if text:sub(1, #PREFIX) == PREFIX then return nil, "this is rules text: import it on the Rules page (Share rules...)" end
+  if text:sub(1, #ROT_PREFIX) ~= ROT_PREFIX then return nil, "this isn't Proc This! rotation text (it starts with " .. ROT_PREFIX .. ")" end
+  local v, err = Read(text:sub(#ROT_PREFIX + 1))
+  if v == nil then return nil, "the text is damaged: " .. tostring(err) end
+  if type(v) ~= "table" then return nil, "no rotations in it" end
+  local out = {}
+  for i = 1, 40 do
+    if v[i] == nil then break end
+    local r = CleanRotation(v[i])
+    if r then out[#out + 1] = r end
+  end
+  if #out == 0 then return nil, "no rotations in it" end
+  return out
 end

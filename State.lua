@@ -709,6 +709,37 @@ function S.Pet()
   return true, "exact"
 end
 
+-- Enemies nearby (2.10.0): living enemies with a nameplate shown (fighting = only those in a fight,
+-- with anyone). Nameplates are the only list of nearby units the game gives addons: so this
+-- counts as far as nameplates show (the game's nameplate distance, not a spell's range), and only
+-- while enemy nameplates are on. Returns the enemies counted, how many more the game hid from
+-- addons (each may or may not count), and why nothing could be counted (nil, 0, why).
+S.MAX_PLATES = 40
+function S.Enemies(fighting)
+  if GetCVarBool and not GetCVarBool("nameplateShowEnemies") then return nil, 0, "enemy nameplates are off (turn them on to count)" end
+  local n, unsure = 0, 0
+  for i = 1, S.MAX_PLATES do
+    local u = "nameplate" .. i
+    local okE, e = API.Call("UnitExists", u)
+    if okE and isSecret(e) then unsure = unsure + 1
+    elseif okE and e then
+      local okA, atk = API.Call("CanAttack", "player", u)
+      local okD, dead = API.Call("Dead", u)
+      local okC, fight = true, true
+      if fighting then okC, fight = API.Call("InCombat", u) end
+      if not (okA and okD and okC) or isSecret(atk) or isSecret(dead) or isSecret(fight) then
+        -- (it can still be told not to count when a plain answer rules it out)
+        if not ((okA and Readable(atk) and not atk) or (okD and Readable(dead) and dead) or (okC and Readable(fight) and not fight)) then
+          unsure = unsure + 1
+        end
+      elseif atk and not dead and fight then
+        n = n + 1
+      end
+    end
+  end
+  return n, unsure
+end
+
 -- You have control of your character (not stunned, feared, charmed...).
 function S.HasControl()
   local ok, v = API.Call("FullControl")
@@ -756,15 +787,17 @@ function S.OnCast(spellID, castGUID)
   end
   if not (to and to.other) then castAt[n] = GetTime() end -- (not a buff you put on someone else)
   if not ns.db or not key then return end
-  for _, r in ipairs(ns.ActiveRules()) do
+  -- (2.10.0: the rotation's steps too; one charge per cast however many rows watch the debuff)
+  local usedOnce = {}
+  for _, r in ipairs(ns.WatchedRules()) do
     for _, a in ipairs(r.auras or {}) do
       if a.unit == "target" and a.kind == "debuff" then
         local dn = ns.AuraName(r, a)
         local charges = tonumber(a.charges) or 0
         -- a spell that uses it up (e.g. Lightning Bolt using up Stormstrike's bonus)
-        if charges > 0 and dn ~= n then
+        if charges > 0 and dn ~= n and not usedOnce[dn] then
           for _, used in ipairs(ns.AuraUsedBy(r, a)) do
-            if used == n then S.UseDebuffCharge(dn, key) end
+            if used == n and not usedOnce[dn] then usedOnce[dn] = true; S.UseDebuffCharge(dn, key) end
           end
         end
         -- you applied it

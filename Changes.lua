@@ -2,6 +2,11 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
+  { "2.10.0", {
+    "We've added Rotations (/pt > Rotations): a priority list of your spells, top first, and the one to press next glows on your action bars in its own colour. Each step is a spell with the same conditions as a rule (by default it must be castable and off cooldown); the highest step whose conditions hold glows, and nothing under it. Each talent spec has its own rotations: make several (single target, AoE), pick the one on your bars, switch with a key binding (Key Bindings > AddOns > Proc This!) or /pt rotation <name>, and share them as text. The page shows the step to press next and why each one above it isn't due. Nothing is cast for you: you press the glowing button.",
+    "We've added the Enemies Nearby condition, for rules and rotation steps: [Enemies Nearby] [>=] [3] holds while at least 3 enemies in a fight have a nameplate showing (turn on enemy nameplates; it counts as far as nameplates show). When the game hides some nameplates from addons and they could change the answer, it says it can't tell rather than guess.",
+    "We've fixed a debuff's charges going down twice for one cast when two of your rules watched the same debuff.",
+  } },
   { "2.9.1", {
     "We've made Proc This! ready for WoW: Forever 1.60.2 (on the test realm now): it lists both 1.60.1 and 1.60.2, so it won't show as out of date when 1.60.2 arrives. We checked what it uses against 1.60.2's code and nothing it needs changes.",
   } },

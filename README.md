@@ -13,6 +13,8 @@ Pick a spell, set your conditions, and Proc This! puts Blizzard's own proc glow 
 - **Instant cast:** glow while a spell is instant (or isn't): Maelstrom Weapon at 5, Nature's Swiftness, Presence of Mind, Shadow Trance and more.
 - **Health, mana, combo points, rage & energy:** compare with >, >=, <, <= or =, e.g. Healing Wave when your target's health is < 40%, Evocation when your mana is < 20%, Eviscerate at >= 5 combo points, Sinister Strike at >= 45 energy. Works in combat too: when the game hides the number, it checks it for you.
 - **Rules per character and talent spec:** each character has its own rules, and with dual specialization each talent spec its own list; copy another character's (or the other spec's) in Settings.
+- **Rotations:** a priority list of your spells: the next one to press glows on your bars in its own colour. Several per talent spec (single target, AoE), switched with a key binding; shared as text. Nothing is cast for you.
+- **Enemies nearby:** glow while at least (or at most) N enemies in a fight have a nameplate showing.
 - **Rules that depend on rules:** glow while another of your rules is active, or isn't, e.g. Earth Shock while your Flame Shock rule is inactive.
 - **Each rule its own look:** colour (Blizzard's gold, red, green, blue... or any colour you pick), how it starts, steady or pulsing, size and intensity. A "Use for all rules" button copies one rule's look to every rule.
 - **Extra checks:** being hit in melee, castable, off cooldown, not stunned, in combat, proc flagged.
@@ -29,6 +31,7 @@ Pick a spell, set your conditions, and Proc This! puts Blizzard's own proc glow 
 | Command | Does |
 |---|---|
 | `/pt` (or `/proc`, `/procthis`) | Open settings |
+| `/pt rotation [name]` | The next rotation of your talents on your bars, or the one named (`off`: none) |
 | `/pt hide` | Hide buffs and debuffs in the Cooldown Manager (they stay tracked for your rules) |
 | `/pt test` | Show every glow for 3 seconds |
 | `/pt auras` | List auras and spell IDs (out of combat) |
@@ -54,6 +57,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.10.0:** We've added Rotations: a priority list of your spells, and the next one to press glows on your bars. And an Enemies Nearby condition.
 - **2.9.1:** Ready for WoW: Forever 1.60.2: loads on 1.60.1 and 1.60.2.
 - **2.9.0:** We've added Totem and Pet conditions: glow a spell while a totem (or any totem of an element) is or isn't down, or while your pet is out or missing
 - **2.8.0:** We've added rules for each talent spec: Primary and Secondary talents each have their own list, and your bars switch with your talents

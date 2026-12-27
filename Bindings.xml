@@ -1,0 +1,4 @@
+<Bindings>
+	<Binding name="PROCTHIS_NEXT_ROTATION" header="PROCTHIS" category="ADDONS">ProcThis_NextRotation()</Binding>
+	<Binding name="PROCTHIS_TOGGLE_ROTATION" category="ADDONS">ProcThis_ToggleRotation()</Binding>
+</Bindings>

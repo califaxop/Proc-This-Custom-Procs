@@ -314,6 +314,17 @@ function ns.ViewSpec() return ns.viewSpec or ns.ActiveSpec() end
 function ns.ActiveRules() return ns.SpecRules(ns.ActiveSpec()) end
 -- is the list you're looking at the one your bars follow?
 function ns.ViewingActive() return ns.ViewSpec() == ns.ActiveSpec() end
+-- (2.10.0) everything with conditions your bars follow: the active spec's rules, then the steps of
+-- its rotation on your bars (Rotation.lua)
+function ns.WatchedRules()
+  local list = ns.ActiveRules()
+  local steps = ns.Rotation and ns.Rotation.WatchedSteps() or {}
+  if #steps == 0 then return list end
+  local out = {}
+  for _, r in ipairs(list) do out[#out + 1] = r end
+  for _, s in ipairs(steps) do out[#out + 1] = s end
+  return out
+end
 function ns.CharKey()
   local name = UnitName and UnitName("player") or "?"
   local realm = GetRealmName and GetRealmName() or ""

@@ -12,6 +12,9 @@ local win, ui
 local draft
 -- (2.8.0) the talent spec whose list the draft belongs to (Apply saves it there)
 local draftSpec
+-- (2.10.0) the rule window editing a rotation's step instead: { rot, orig (the step; nil: a new
+-- one), spec }. A step is a rule without a look of its own (it glows in its rotation's).
+local stepEdit
 local function Rule() return draft or ns.db.rules[selected] end
 -- the note for a list your bars don't follow right now
 local function OtherSpecNote()
@@ -107,7 +110,8 @@ local CHECKS = {
 local UNITS = { { "player", "Self" }, { "target", "Any Target" }, { "friend", "Friendly Target" }, { "enemy", "Enemy Target" } }
 local KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" }, { "instant", "Instant Cast" }, { "usable", "Spell" }, { "health", "Health" }, { "mana", "Mana" },
   { "combo", "Combo Points" }, { "rage", "Rage" }, { "energy", "Energy" }, { "rule", "Rule" },
-  { "totem", "Totem" }, { "pet", "Pet" } } -- (2.9.0)
+  { "totem", "Totem" }, { "pet", "Pet" }, -- (2.9.0)
+  { "enemies", "Enemies Nearby" } } -- (2.10.0)
 local OPMODES = {}
 for _, op in ipairs(ns.State.OP_ORDER) do OPMODES[#OPMODES + 1] = { op, ns.State.OPS[op] } end
 local POWER_UNIT = { combo = "points", rage = "rage", energy = "energy" }
@@ -134,6 +138,27 @@ end
 -- the list's status dots
 local STATUS_DOT = { [Res.TRUE] = { 0.38, 1, 0.38 }, [Res.GATED] = { 1, 0.82, 0 }, [Res.UNKNOWN] = { 1, 0.55, 0.1 },
   [Res.ERROR] = { 1, 0.3, 0.3 } }
+
+-- (2.10.0) a rotation step's status in the rule window: whether it's the one to press next
+local function StepStatus(step, live)
+  local rot = stepEdit and stepEdit.rot
+  if not live then
+    return format("|cffffd200For your %s talents: worked out once you switch to them.|r", ns.SPEC_NAMES[stepEdit.spec])
+  end
+  if ns.Rotation.Current() ~= rot then
+    return "|cffffd200This rotation isn't the one on your bars: pick it on the Rotations page to see this step glow.|r"
+  end
+  local chain = ns.Rotation.Chain(rot, ns.Glow.Evaluate, ns.Glow.InvertGate, ns.Rotation.channeling)
+  for _, x in ipairs(chain) do
+    if x.step == step then
+      local own = ResultLine(x.st or Res.FALSE, x.why, x.set):gsub("Glowing", "Its conditions hold"):gsub("Not glowing", "Its conditions don't hold")
+      if x.eff == Res.TRUE then return "|cff60ff60Next to press: glowing|r (step " .. x.index .. ")" end
+      if x.eff == Res.GATED then return "|cffffd200Next to press when the game says so (hidden values)|r (step " .. x.index .. ")" end
+      return format("Not next (step %d): %s\n%s", x.index, x.effWhy or "?", own)
+    end
+  end
+  return ""
+end
 
 local function BuildEditor(p)
   local e = { rows = {} }
@@ -199,6 +224,8 @@ local function BuildEditor(p)
   for i, c in ipairs(CHECKS) do
     e.checks[i] = UI.LabeledCheck(p, c[2], Field(Rule, c[1]), Changed)
   end
+  -- (a rotation's step: whether it may glow while you channel)
+  e.chanOK = UI.LabeledCheck(p, "Fine while you channel (it may glow then; it would cut the channel short)", Field(Rule, "channel"), Changed)
 
   -- this rule's look
   e.secLook = UI.Font(p, "GameFontHighlightLarge", "Look")
@@ -277,7 +304,7 @@ local function BuildEditor(p)
       end }, refresh,
       "On you (Self) or on your target: Any Target (friendly or enemy), Friendly Target or Enemy Target (only while it's friendly / one you can attack). Click to choose from the list.")
     row.kind = UI.Toggle(row, 96, KINDS, Field(A, "kind"), refresh,
-      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air) or Pet (your pet is out and alive). Click to choose from the list.")
+      "A buff, a debuff, Instant Cast (the spell is instant cast right now: Maelstrom Weapon at 5, Nature's Swiftness...), Spell (a spell is usable right now, or isn't: on cooldown or not enough mana), Health or Mana (yours or your target's, compared with a %), Combo Points, Rage or Energy (compared with an amount), Rule (another of your rules is active, or isn't), Totem (a totem of yours is down, or an element: Fire, Earth, Water, Air), Pet (your pet is out and alive) or Enemies Nearby (how many enemies have a nameplate showing). Click to choose from the list.")
     -- for Instant rows, after the spell: instant now (Active) or not (Inactive)
     row.imode = UI.Toggle(row, 70, IMODES, Field(A, "mode"), refresh, "Active: glow while the spell is instant cast. Inactive: while it isn't. Click to choose from the list.")
     -- for Spell rows, after the spell: usable now or not
@@ -295,7 +322,7 @@ local function BuildEditor(p)
       function(v)
         local a = A()
         if not a then return end
-        local hi = (a.kind == "combo") and 5 or ((a.kind == "rage" or a.kind == "energy") and 150 or 100)
+        local hi = (a.kind == "combo") and 5 or ((a.kind == "rage" or a.kind == "energy") and 150 or (a.kind == "enemies" and 40 or 100))
         local lo = 0
         a.pct = math.max(lo, math.min(hi, math.floor(tonumber(v) or 40))); refresh()
       end },
@@ -364,13 +391,17 @@ local function BuildEditor(p)
       -- (a combo points row starts at 5; a number from another kind of row is brought into range)
       if a.kind == "combo" and (not a.pct or a.pct > 5) then a.pct = 5 end
       if (a.kind == "rage" or a.kind == "energy") and not a.pct then a.pct = 50 end
+      -- (2.10.0: Enemies Nearby starts at "at least 3")
+      local enemies = a.kind == "enemies"
+      if enemies and (not a.pct or a.pct > 40) then a.pct = 3 end
+      if enemies and a.op == nil then a.op = "ge" end
       for _, w in ipairs({ row.unit, row.imode, row.umode, row.rmode, row.kind, row.mode, row.name, row.mine, row.dur, row.charges, row.usedBy, row.op, row.pct, row.ruleSel }) do w.Refresh() end
       local spellRow = a.kind == "usable"
       local pet = a.kind == "pet" -- (2.9.0: [Pet] [State])
       local instant = a.kind == "instant" or spellRow or a.kind == "totem" -- (laid out alike: [Kind] [Spell] [State])
-      local health = a.kind == "health" or a.kind == "mana" or power -- (a row that compares a number)
-      row.pctSign:SetText(POWER_UNIT[a.kind] or "%")
-      row.unit:SetShown(not instant and not isRule and not power and not pet); row.mode:SetShown(not instant and not health and not isRule and not pet)
+      local health = a.kind == "health" or a.kind == "mana" or power or enemies -- (a row that compares a number)
+      row.pctSign:SetText(POWER_UNIT[a.kind] or (enemies and "enemies") or "%")
+      row.unit:SetShown(not instant and not isRule and not power and not pet and not enemies); row.mode:SetShown(not instant and not health and not isRule and not pet)
       row.name:SetWidth(instant and 150 or 116)
       row.imode:SetShown((instant and not spellRow) or pet); row.umode:SetShown(spellRow); row.rmode:SetShown(isRule)
       row.op:SetShown(health); row.pct:SetShown(health); row.pctSign:SetShown(health)
@@ -382,12 +413,13 @@ local function BuildEditor(p)
       elseif pet then chain = { row.kind, row.imode }
       elseif spellRow then chain = { row.kind, row.name, row.umode }
       elseif instant then chain = { row.kind, row.name, row.imode }
+      elseif enemies then chain = { row.kind, row.op, row.pct, row.pctSign, row.mine }
       elseif power then chain = { row.kind, row.op, row.pct, row.pctSign }
       elseif health then chain = { row.kind, row.unit, row.op, row.pct, row.pctSign }
       else chain = { row.kind, row.unit, row.name, row.mode } end
       for j, w in ipairs(chain) do
         w:ClearAllPoints()
-        local gap = (w == row.pctSign or chain[j - 1] == row.pctSign) and 4 or ((w == row.name or w == row.pct) and 6 + EDIT or 6)
+        local gap = (w == row.pctSign or (chain[j - 1] == row.pctSign and w ~= row.mine)) and 4 or ((w == row.name or w == row.pct) and 6 + EDIT or (w == row.mine and 12 or 6))
         if j == 1 then w:SetPoint("TOPLEFT", 0, 0) else w:SetPoint("LEFT", chain[j - 1], "RIGHT", gap, 0) end
       end
       row.dot:ClearAllPoints()
@@ -395,6 +427,10 @@ local function BuildEditor(p)
       row.dot:SetShown(not instant and not health and not isRule and not pet) -- these need no Cooldown Manager
       local tdebuff = a.unit == "target" and a.kind == "debuff"
       for _, w in ipairs(row.extra) do w:SetShown(tdebuff) end
+      -- (Enemies Nearby: "Only mine" is "only ones in a fight", on the row's own line)
+      row.mine.label:SetText(enemies and "Only ones in a fight" or "Only mine")
+      if enemies then row.mine:Show() elseif not tdebuff then row.mine:Hide() end
+      if not enemies then row.mine:ClearAllPoints(); row.mine:SetPoint("TOPLEFT", 4, -24) end
       local an = ns.AuraName(r, a)
       local tracked = an and ns.State.Tracked(an) or false
       row.dot.tracked = tracked
@@ -505,6 +541,15 @@ local function BuildEditor(p)
       cb:SetPoint("TOPLEFT", p, "TOPLEFT", (i % 2 == 1) and 0 or 300, y - math.floor((i - 1) / 2) * 28)
     end
     y = y - 3 * 28 - 12
+    e.chanOK:SetShown(stepEdit ~= nil and r ~= nil)
+    if stepEdit then
+      e.chanOK:ClearAllPoints(); e.chanOK:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
+      y = y - 28 - 12
+      place(e.secStatus, 0, 30)
+      place(e.status, 0, 0)
+      p:SetHeight(-y + (e.status:GetStringHeight() or 40) + 20)
+      return
+    end
     -- "Use for all rules" sits at the right end of the Look heading
     e.lookAll:ClearAllPoints(); e.lookAll:SetPoint("TOPRIGHT", p, "TOPLEFT", EW, y + 2)
     place(e.secLook, 0, 30)
@@ -530,8 +575,12 @@ local function BuildEditor(p)
     local shown = r ~= nil
     for _, w in ipairs({ e.icon, e.enabled, e.secName, e.label, e.labelNote, e.secSpell, e.spell, e.rank, e.spellNote, e.secAuras, e.cdmNote, e.newGroupBox, e.newGroup,
       e.secOther, e.secLook, e.secStatus, e.status }) do w:SetShown(shown) end
-    for _, w in ipairs(e.lookParts) do w:SetShown(shown) end
+    for _, w in ipairs(e.lookParts) do w:SetShown(shown and not stepEdit) end
+    e.secLook:SetShown(shown and not stepEdit)
     for _, cb in ipairs(e.checks) do cb:SetShown(shown) end
+    e.secName:SetText(stepEdit and "Step name" or "Rule name")
+    e.labelNote:SetText(stepEdit and "Shown in the rotation's list." or "Shown in your rules list and in Rule conditions.")
+    e.secSpell:SetText(stepEdit and "Spell or item to press" or "Spell or item to glow")
     if not r then
       e.title:SetText("Add a rule to start")
       for _, row in ipairs(e.rows) do row:Hide() end
@@ -540,7 +589,8 @@ local function BuildEditor(p)
       return
     end
     local name = ns.RuleSpellName(r)
-    e.title:SetText(name and ns.RuleLabel(r) or "New rule") -- (with its #place when several rules glow one spell)
+    e.title:SetText(stepEdit and (name and ns.Rotation.StepName(r) or "New step")
+      or (name and ns.RuleLabel(r) or "New rule")) -- (with its #place when several rules glow one spell)
     e.icon:SetTexture(name and ns.SpellIcon(name) or "Interface\\Icons\\INV_Misc_QuestionMark")
     -- the rank list: Any rank, then each rank up to your highest (none for an item or a spell without ranks)
     for i = #e.rankOpts, 2, -1 do e.rankOpts[i] = nil end
@@ -550,7 +600,7 @@ local function BuildEditor(p)
     if type(r.rank) == "number" and r.rank > (top or 0) then e.rankOpts[#e.rankOpts + 1] = { r.rank, format("Rank %d", r.rank) } end
     if r.rank == "max" and not top then e.rankOpts[#e.rankOpts + 1] = { "max", "Max rank" } end
     e.rank.SetActive(#e.rankOpts > 1)
-    e.enabled.Refresh(); e.RefreshLook(); e.spell.Refresh(); e.label.Refresh(); e.rank.Refresh(); e.newGroupBox.Refresh()
+    e.enabled.Refresh(); e.RefreshLook(); e.spell.Refresh(); e.label.Refresh(); e.rank.Refresh(); e.newGroupBox.Refresh(); e.chanOK.Refresh()
     for _, cb in ipairs(e.checks) do cb.Refresh() end
     e.Layout()
   end
@@ -566,7 +616,12 @@ local function BuildEditor(p)
     if not name then e.status:SetText("|cffff6060Type a spell or item: name or ID.|r"); return end
     local lines = {}
     local live = ns.ViewingActive()
-    lines[#lines + 1] = live and ResultLine(ns.Glow.Evaluate(r)) or ("|cffffd200" .. OtherSpecNote() .. "|r")
+    if stepEdit then
+      live = stepEdit.spec == ns.ActiveSpec()
+      lines[#lines + 1] = StepStatus(r, live)
+    else
+      lines[#lines + 1] = live and ResultLine(ns.Glow.Evaluate(r)) or ("|cffffd200" .. OtherSpecNote() .. "|r")
+    end
     local nb = ns.Glow.CountButtons(r)
     lines[#lines + 1] = nb > 0 and format("On your action bars: %d button%s", nb, nb == 1 and "" or "s")
       or (r.rank == "max" and ns.RuleRank(r) and format("|cffff6060Your max rank (Rank %d) isn't on any shown action bar.|r", ns.RuleRank(r)))
@@ -603,6 +658,12 @@ local function BuildEditor(p)
           or (why == "none" and "no target") or (why == "nomana" and "no mana")
           or "|cffffd200hidden: the game decides|r"
         lines[#lines + 1] = format("%s: %s (glows at %s %d%%)", who, now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 40)
+      elseif a.kind == "enemies" then
+        local n, unsure, why = ns.State.Enemies(a.mine ~= false)
+        local now = (not n and ("|cffffd200can't count|r: " .. (why or "?")))
+          or (unsure > 0 and format("%d (and %d the game hides)", n, unsure)) or tostring(n)
+        lines[#lines + 1] = format("Enemies nearby%s: %s (glows at %s %d; counted by their nameplates, as far as nameplates show)",
+          a.mine ~= false and ", in a fight" or "", now, ns.State.OPS[ns.State.Op(a)], tonumber(a.pct) or 3)
       elseif an and a.kind == "totem" then
         local has, how, detail = ns.State.Totem(an)
         lines[#lines + 1] = format("%s: %s%s", an, has == nil and ("|cffffd200can't tell|r (" .. (detail or "?") .. ")")
@@ -807,7 +868,11 @@ local function PageRules(p, R)
         local r = Rule()
         local isNew = true
         for _, x in ipairs(ns.SpecRules(draftSpec or ns.ViewSpec())) do if r and x.id == r.id then isNew = false end end
-        editWin:SetTitle(r and ((isNew and "New Rule: " or "Edit Rule: ") .. ns.RuleLabel(r)) or "Edit Rule")
+        if stepEdit then
+          editWin:SetTitle(r and ((stepEdit.orig and "Edit Step: " or "New Step: ") .. ns.Rotation.StepName(r)) or "Edit Step")
+        else
+          editWin:SetTitle(r and ((isNew and "New Rule: " or "Edit Rule: ") .. ns.RuleLabel(r)) or "Edit Rule")
+        end
       end
     end,
     Status = function() list.RefreshStatus(); if editor and editWin:IsShown() then editor.UpdateStatus() end end }
@@ -829,6 +894,17 @@ local function BuildEditWindow()
   cancel:SetPoint("BOTTOMRIGHT", -16, 14)
   local apply = UI.Button(editWin, "Apply", 96, function()
     if not draft then return end
+    if stepEdit then
+      -- (2.10.0) a rotation's step: back in its place (found again: the list may have moved), or last
+      local steps, at = stepEdit.rot.steps, nil
+      for i, x in ipairs(steps) do if x == stepEdit.orig then at = i end end
+      if at then steps[at] = draft
+      elseif #steps < ns.Rotation.MAX_STEPS then table.insert(steps, draft)
+      else ns.Print(format("a rotation has %d steps at most.", ns.Rotation.MAX_STEPS)) end
+      draft = nil
+      editWin:Hide()
+      return
+    end
     local at
     local list = ns.SpecRules(draftSpec or ns.ViewSpec())   -- (2.8.0: the draft's talent spec's list)
     for i, r in ipairs(list) do if r.id == draft.id then at = i end end
@@ -844,8 +920,9 @@ local function BuildEditWindow()
   apply:SetPoint("RIGHT", cancel, "LEFT", -8, 0)   -- (Apply left of Cancel)
   editWin.apply = apply
   editWin:HookScript("OnHide", function()
-    draft, draftSpec = nil, nil; ns.Glow.preview = nil
+    draft, draftSpec, stepEdit = nil, nil, nil; ns.Glow.preview = nil; ns.Rotation.preview = nil
     if ui then ui.Refresh() end
+    if ns.RotationUI then ns.RotationUI.Refresh() end
     Changed()
   end)
   local t = 0
@@ -855,6 +932,7 @@ end
 -- the rule window for the selected rule (a copy of it), or for a new rule (not in your list yet)
 function ns.OpenRuleEditor(newRule)
   if not editWin then BuildEditWindow() end
+  stepEdit, ns.Rotation.preview = nil, nil
   if newRule then draft = newRule
   else
     local r = ns.db.rules[selected]
@@ -870,6 +948,22 @@ function ns.OpenRuleEditor(newRule)
   ui.Refresh()
 end
 
+-- (2.10.0) the rule window for a rotation's step (a copy of it), or for a new one (added last on Apply)
+function ns.OpenStepEditor(rot, step, spec)
+  if not win then return end
+  if not editWin then BuildEditWindow() end
+  draft = step and ns.Copy(step) or ns.Rotation.NewStep()
+  stepEdit = { rot = rot, orig = step, spec = spec }
+  draftSpec = spec
+  ns.Glow.preview = nil
+  -- (your bars follow the draft only when it's in the rotation on them)
+  ns.Rotation.preview = (spec == ns.ActiveSpec()) and { rot = rot, orig = step, step = draft } or nil
+  Changed()
+  ns.Suite.Place(editWin, win)
+  editWin:Show(); editWin:Raise()
+  ui.Refresh()
+end
+
 -- (2.8.0) your talent spec changed: your bars follow the other list (Glow's update), the Rules tab
 -- shows it, and a rule window still open keeps editing the list it came from
 local lastSpec
@@ -879,13 +973,17 @@ function ns.OnSpecChanged()
   lastSpec = now
   if editWin and editWin:IsShown() and draftSpec then
     ns.viewSpec = (draftSpec ~= now) and draftSpec or nil
-    ns.Glow.preview = (draftSpec == now) and draft or nil
+    ns.Glow.preview = (draftSpec == now and not stepEdit) and draft or nil
+    ns.Rotation.preview = (draftSpec == now and stepEdit) and { rot = stepEdit.rot, orig = stepEdit.orig, step = draft } or nil
   else
     ns.viewSpec = nil; selected = 1
   end
   local n = #ns.ActiveRules()
-  ns.Print(format("%s talents: your bars follow their rules now (%d rule%s).", ns.SPEC_NAMES[now], n, n == 1 and "" or "s"))
+  local rot = ns.Rotation.Current()
+  ns.Print(format("%s talents: your bars follow their rules now (%d rule%s)%s.", ns.SPEC_NAMES[now], n, n == 1 and "" or "s",
+    rot and (", and the rotation " .. rot.name) or ""))
   if ui and win and win:IsShown() then ui.Refresh() end
+  if ns.RotationUI then ns.RotationUI.Refresh() end
 end
 
 local function PageSettings(_, R)
@@ -1008,11 +1106,15 @@ local function PageHelp(p, R)
   para("Spell rows: a spell is usable right now (castable and off cooldown; the global cooldown doesn't count), or isn't: on cooldown, not enough mana, or not known. Example: Earth Shock glows while Flame Shock is not usable. Blank spell: the rule's own.", true)
   para("Rules are kept per character: each character has its own list. Settings > Rules on other characters copies another character's rules into this one.", true)
   para("With dual specialization, each talent spec has its own list: Primary talents keep the rules you had, Secondary talents start empty. Your bars follow the active spec's rules and switch when you do. Rules > Rules for shows either list to edit; Settings > Copy from copies rules from one to the other.", true)
+  para("Enemies Nearby rows: how many enemies have a nameplate showing (turn on enemy nameplates), only ones in a fight unless you untick it; counted as far as nameplates show. Example: Chain Lightning glows at >= 3 enemies. When the game hides some nameplates and they could change the answer, the row can't tell.", true)
+  R:Section("Rotations")
+  para("A rotation is a priority list of your spells: the highest step whose conditions hold glows on your bars, in the rotation's colour, and nothing under it. Make one on the Rotations page: + Add step opens the rule window for its spell and conditions. Each talent spec has its own rotations; one at a time is on your bars. Switch with a key binding (Key Bindings > AddOns > Proc This!: Next rotation, Rotation glow on / off) or /pt rotation <name>. Nothing is cast for you: it shows which button to press.")
   R:Section("Commands")
   para("/pt (or /proc, /procthis): this window.  /pt test: every rule's glow for 3 seconds.  " ..
     "/pt auras: the buffs and debuffs on you and your target with their spell IDs (out of combat).  " ..
     "/pt spell <spell>: its cast time, how long it lasts, charges.  /pt buttons: what each macro button reads as now.  " ..
     "/pt power: what's readable of your power.  /pt perf: how long glow updates take.  /pt api: which game functions this client has.  " ..
+    "/pt rotation [name]: the next rotation on your bars, or the one named (off: none).  " ..
     "/pt debug: print each rule's status changes.  /pt check: is the Cooldown Manager set up for your rules.  /pt report: bugs & feedback.")
 end
 
@@ -1021,14 +1123,15 @@ local function BuildWindow()
     bug = function() ns.ShowBugReport() end,
     pages = {
       { "Rules", "Your rules: add, order, edit, share.", PageRules },
+      { "Rotations", "A priority list of your spells: the one to press next glows.", function(p, R) ns.RotationUI.Page(p, R) end },
       { "Settings", "Timing, other UIs, and rules on your other characters.", PageSettings },
       { "Help", "How rules work, the Cooldown Manager, and the commands.", PageHelp },
     },
-    categories = { { "Proc This!", { 1, 2 } }, { "Help", { 3 } } } })
+    categories = { { "Proc This!", { 1, 2, 3 } }, { "Help", { 4 } } } })
   win:HookScript("OnHide", function() if editWin then editWin:Hide() end; ns.viewSpec = nil end)
   win:HookScript("OnShow", function() ui.Refresh() end)
   local t = 0
-  win:SetScript("OnUpdate", function(_, dt) t = t + dt; if t > 0.5 then t = 0; ui.Status() end end)
+  win:SetScript("OnUpdate", function(_, dt) t = t + dt; if t > 0.5 then t = 0; ui.Status(); ns.RotationUI.Status() end end)
 end
 
 -- Share rules: export as text (this rule with the rules it uses, or all) or import text someone
@@ -1156,6 +1259,7 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ns.name then
     ns.LoadDB()
+    ns.Rotation.Load()
   elseif event == "PLAYER_LOGIN" then
     lastSpec = ns.ActiveSpec()   -- (2.8.0: swaps from here on say which list your bars follow)
     -- a character's first login: its rules from the old shared list (once its spellbook is in)
@@ -1267,6 +1371,15 @@ SlashCmdList.PROCTHIS = function(msg)
   if (msg or ""):lower():match("^perf") then for _, l in ipairs(ns.Glow.PerfReport()) do ns.Print(l) end return end
   if (msg or ""):lower():match("^test") then ns.Glow.Test(3); return end
   if (msg or ""):lower():match("^aura") then ListAuras(); return end
+  -- (2.10.0) /pt rotation: the next one; /pt rotation <name>: that one; /pt rotation off
+  local rotArg = (msg or ""):match("^%s*[Rr][Oo][Tt][Aa][Tt][Ii][Oo][Nn]%s*(.*)$") or (msg or ""):match("^%s*[Rr][Oo][Tt]%s+(.*)$")
+  if rotArg then
+    rotArg = strtrim(rotArg)
+    if rotArg == "" or rotArg:lower() == "next" then ns.Rotation.Next()
+    elseif not ns.Rotation.Use(rotArg) then ns.Print("no rotation called \"" .. rotArg .. "\" for these talents.") end
+    ns.Glow.Soon(); ns.RotationUI.Refresh()
+    return
+  end
   if (msg or ""):lower():match("^power") then
     for _, l in ipairs(ns.State.PowerReport()) do ns.Print(l) end
     return

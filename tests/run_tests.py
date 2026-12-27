@@ -894,9 +894,10 @@ def _():
     assert(w and w.index and w._shown, tostring(printed))
     local where = {}
     for _, e in ipairs(w.index) do where[e.label] = e.page end
-    assert(where["Your rules"] == 1 and where["Copy from"] == 2 and where["Commands"] == 3, "pages")
+    assert(where["Your rules"] == 1 and where["Copy from"] == 3 and where["Commands"] == 4, "pages")
+    assert(where["On your bars"] == 2, "rotations page")
     w.Refresh()
-    for i = 1, 3 do w.Select(i) end
+    for i = 1, 4 do w.Select(i) end
     -- the rule editor: its own window
     NS.OpenRuleEditor()
     assert(_G.ProcThisRuleEditor and _G.ProcThisRuleEditor._shown, "editor window")
@@ -1555,6 +1556,271 @@ def _():
       _G.ProcThisRuleEditor._scripts.OnUpdate(_G.ProcThisRuleEditor, 1)
       _G.ProcThisRuleEditor:Hide()
     end
+    NS.Print = p0
+    """
+
+# ---------------------------------------------------------------------------------------------
+# Rotations (2.10.0): the step to press next glows
+# ---------------------------------------------------------------------------------------------
+@test("rotations (2.10.0): the first step whose conditions hold glows, nothing under it; off steps are skipped; only the one on your bars")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    local r = Rot.New("Single", 1)
+    assert(r and Rot.Current() == r, "the first one goes on your bars")
+    r.steps[1] = Step({ spell = "Earth Shock", usable = false, ready = false,
+      auras = { { kind = "buff", unit = "player", name = "Clearcasting", mode = "present" } } })
+    r.steps[2] = Step({ spell = "Lightning Bolt", usable = false, ready = false })
+    MOCK.buffs = { Clearcasting = { duration = 15, expirationTime = MOCK.now + 10 } }
+    G.Update()
+    assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton6") == "glow", "step 1 (any rank)")
+    assert(MOCK.Glow("ActionButton2") == "", "step 2 waits")
+    MOCK.buffs = {}
+    G.Update()
+    assert(MOCK.Glow("ActionButton4") == "" and MOCK.Glow("ActionButton2") == "glow", "step 1 doesn't hold: step 2")
+    local chain = G.lastChain
+    assert(chain[1].eff == R.FALSE and chain[2].eff == R.TRUE and Rot.Winner(chain).index == 2)
+    MOCK.buffs = { Clearcasting = { duration = 15, expirationTime = MOCK.now + 10 } }
+    r.steps[1].enabled = false
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "" and MOCK.Glow("ActionButton2") == "glow", "off: skipped")
+    -- a step under a holding one: worked out, not glowing, and it says why
+    r.steps[1].enabled = true
+    r.steps[3] = Step({ spell = "Flame Shock", usable = false, ready = false })
+    G.Update(); assert(MOCK.Glow("ActionButton3") == "", "under a holding step")
+    assert(G.lastChain[3].effWhy:find("step 1", 1, true), tostring(G.lastChain[3].effWhy))
+    Rot.SetActive(nil, 1)
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "" and MOCK.Glow("ActionButton2") == "", "none on your bars: no glow")
+    assert(G.lastChain == nil)
+    """
+
+@test("rotations (2.10.0): hidden values - step N glows when it holds and the ones above don't, as one gate set; a rule keeps its own look")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    MOCK.Combat(true)
+    MOCK.usable = MOCK.Secret("U")
+    local r = Rot.New("Fight", 1)
+    r.steps[1] = Step({ spell = "Earth Shock", usable = true, ready = false })          -- castable: hidden
+    r.steps[2] = Step({ spell = "Flame Shock", usable = false, ready = false,
+      auras = { { kind = "debuff", unit = "target", name = "Nothing", mode = "present" } } }) -- no target: doesn't hold
+    r.steps[3] = Step({ spell = "Lightning Bolt", usable = false, ready = false })      -- always
+    G.Update()
+    assert(G.lastChain[1].eff == R.GATED and G.lastChain[3].eff == R.GATED, "both up to the game")
+    assert(MOCK.OpenLayers("ActionButton4", { U = true }) == 1 and MOCK.OpenLayers("ActionButton4", { U = false }) == 0, "step 1 when castable")
+    assert(MOCK.OpenLayers("ActionButton2", { U = true }) == 0 and MOCK.OpenLayers("ActionButton2", { U = false }) == 1, "step 3 only when step 1 isn't")
+    assert(MOCK.OpenLayers("ActionButton3", { U = true }) == 0 and MOCK.OpenLayers("ActionButton3", { U = false }) == 0, "step 2 never")
+    -- a hidden value with no opposite gate: the steps under it can't be told, and don't glow
+    local inv = G.InvertGate
+    r.steps[1] = Step({ spell = "Earth Shock", usable = true, ready = false })
+    local chain = Rot.Chain(r, function(p) G.NewPass(); return G.Evaluate(p) end, function() return nil end, false)
+    assert(chain[1].eff == R.GATED and chain[3].eff == R.FALSE and chain[3].effWhy:find("too many hidden", 1, true), tostring(chain[3].effWhy))
+    -- a rule for the same spell: its look, not the rotation's (rules come first)
+    MOCK.usable = true
+    MOCK.Rule({ spell = "Earth Shock", color = "red", usable = false, ready = false })
+    G.Update()
+    local b = _G.ActionButton4
+    local layer = b.SG_Layers and b.SG_Layers[1]
+    assert(MOCK.Glow("ActionButton4") == "glow" and layer and layer.styled and layer.styled.color == "red", "the rule's look")
+    -- and a step alone: the rotation's look
+    wipe(NS.db.rules); r.color = "green"; G.Update()
+    assert(_G.ActionButton4.SG_Layers[1].styled.color == "green", "the rotation's look")
+    """
+
+@test("rotations (2.10.0): while you channel only steps marked fine while channeling glow (Don't cut a channel short)")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    local r = Rot.New("Chan", 1)
+    r.steps[1] = Step({ spell = "Earth Shock", usable = false, ready = false })
+    r.steps[2] = Step({ spell = "Lightning Shield", usable = false, ready = false, channel = true })
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton1") == "")
+    MOCK.Fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "" and MOCK.Glow("ActionButton1") == "glow", "channeling")
+    r.guard = false
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow", "the guard off")
+    r.guard = true
+    MOCK.Fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton1") == "", "done")
+    """
+
+@test("enemies nearby (2.10.0): counted by nameplates (attackable, alive, in a fight); hidden ones make it can't tell only when they'd change the answer")
+def _():
+    """
+    PLATES = {}   -- PLATES[i] = { atk, dead, fight } or a hidden one (MOCK.Secret)
+    SHOW = true
+    local ue, ua, ud, uc = UnitExists, UnitCanAttack, UnitIsDeadOrGhost, UnitAffectingCombat
+    local function plate(u) local i = tonumber(u:match("^nameplate(%d+)$") or ""); return i and PLATES[i] end
+    UnitExists = function(u) local p = plate(u); if u:find("^nameplate") then if p and p.secret then return p end return p ~= nil end return ue(u) end
+    UnitCanAttack = function(a, u) local p = plate(u); if p then return p[1] end return ua(a, u) end
+    UnitIsDeadOrGhost = function(u) local p = plate(u); if p then return p[2] end return ud(u) end
+    UnitAffectingCombat = function(u) local p = plate(u); if p then return p[3] end return uc(u) end
+    GetCVarBool = function(c) if c == "nameplateShowEnemies" then return SHOW end return MOCK.cdmOn end
+    wipe(NS.db.rules)
+    local r = MOCK.Rule({ spell = "Lightning Bolt", usable = false, ready = false,
+      auras = { { kind = "enemies", op = "ge", pct = 3, mine = true } } })
+    PLATES = { { true, false, true }, { true, false, true }, { true, false, true } }
+    assert(Eval(r) == R.TRUE, "3 fighting")
+    PLATES[3] = { true, false, false }
+    local st, why = Eval(r); assert(st == R.FALSE and why:find("2 enemies", 1, true), tostring(why))
+    r.auras[1].mine = false; assert(Eval(r) == R.TRUE, "not only ones in a fight")
+    r.auras[1].mine = true
+    PLATES[4] = { true, true, true }; PLATES[5] = { false, false, true }
+    assert(Eval(r) == R.FALSE, "dead and friendly ones don't count")
+    PLATES[6] = MOCK.Secret(true)
+    st, why = Eval(r); assert(st == R.UNKNOWN and why:find("hides", 1, true), "a hidden one could make it 3")
+    r.auras[1].pct = 2; assert(Eval(r) == R.TRUE, "2 or more: already true")
+    r.auras[1].op = "eq"; assert(Eval(r) == R.UNKNOWN, "exactly 2: it could be 3")
+    r.auras[1].op = "le"; r.auras[1].pct = 1; assert(Eval(r) == R.FALSE, "at most 1: already false")
+    PLATES[6] = nil
+    SHOW = false
+    st, why = Eval(r); assert(st == R.UNKNOWN and why:find("nameplates", 1, true), "nameplates off")
+    -- shared: the row comes back
+    local back = NS.Share.Import(NS.Share.Export({ r }))
+    assert(back and back[1].auras[1].kind == "enemies" and back[1].auras[1].pct == 1)
+    -- the rule window lays it out
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    local p0 = NS.Print; NS.Print = function() end
+    NS.OpenOptions(); NS.OpenRuleEditor(r)
+    _G.ProcThisRuleEditor._scripts.OnUpdate(_G.ProcThisRuleEditor, 1)
+    NS.Print = p0
+    """
+
+@test("rotations (2.10.0): share - export / import round trip; new ids and free names; rules text and bad text refused")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    local r = Rot.New("AoE", 1)
+    r.color, r.scale, r.guard = "red", 1.6, false
+    r.steps[1] = Step({ spell = "Earth Shock", rank = 6, label = "Big shock", channel = true,
+      auras = { { kind = "enemies", op = "ge", pct = 4, mine = true } } })
+    r.steps[2] = Step({ spell = "Lightning Bolt", enabled = false })
+    local text = NS.Share.ExportRotations({ r })
+    assert(text:sub(1, 5) == "PTR1:")
+    local list = assert(NS.Share.ImportRotations(text))
+    local x = list[1]
+    assert(x.name == "AoE" and x.color == "red" and x.scale == 1.6 and x.guard == false and x.id == nil)
+    assert(#x.steps == 2 and x.steps[1].spell == "Earth Shock" and x.steps[1].rank == 6 and x.steps[1].label == "Big shock")
+    assert(x.steps[1].channel == true and x.steps[2].enabled == false and x.steps[2].channel == false)
+    assert(x.steps[1].auras[1].kind == "enemies" and x.steps[1].auras[1].pct == 4)
+    assert(x.steps[1].color == nil, "a step has no look of its own")
+    assert(Rot.AddCopies(list, 1) == 1)
+    local c = Rot.List(1)[2]
+    assert(c.name == "AoE 2" and c.id ~= r.id, "a copy, with a free name and a new id")
+    assert(not NS.Share.ImportRotations(NS.Share.Export({ MOCK.Rule({ spell = "Purge" }) })), "rules text")
+    assert(not NS.Share.ImportRotations("PTR1:{{{"), "damaged")
+    assert(not NS.Share.ImportRotations("hello"), "not ours")
+    -- duplicate, rename, move, remove
+    local d = Rot.Duplicate(r, 1); assert(d.name == "AoE 3" and #d.steps == 2 and d.steps ~= r.steps)
+    assert(Rot.FreeName("AoE 2", 1, c) == "AoE 2", "its own name is free for itself")
+    assert(Rot.MoveStep(r, 1, 1) == 2 and r.steps[1].spell == "Lightning Bolt")
+    Rot.Remove(r, 1); assert(Rot.Current() == nil and #Rot.List(1) == 2, "removing the active one: none on your bars")
+    """
+
+SAVED_ROT = '''
+ProcThisDB = { nextRuleId = 5, nextRotationId = 7, chars = { ["Tester-Realm"] = { rules = {}, rot = {
+  [1] = { active = 9, list = { { id = 5, name = "A", steps = { { spell = "Lightning Bolt" } } }, { id = 5, name = "B" }, "junk" } },
+} } } }
+'''
+
+@test("rotations (2.10.0): saved rotations load complete; bad entries dropped, duplicate ids fixed, a missing active one cleared", saved=SAVED_ROT)
+def _():
+    """
+    Rot = NS.Rotation
+    local list = Rot.List(1)
+    assert(#list == 2, "junk dropped")
+    assert(list[1].id ~= list[2].id, "ids unique")
+    assert(list[1].steps[1].usable == true and list[1].steps[1].enabled == true and list[1].steps[1].auras, "steps filled in")
+    assert(list[2].color == "cyan" and list[2].guard == true, "rotations filled in")
+    assert(Rot.Book(1).active == nil, "the active one no longer exists")
+    """
+
+@test("rotations (2.10.0): per talent spec - a swap brings in the other spec's rotation; next / toggle / by name and the key bindings")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    SPEC = 1
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return SPEC end }
+    GetNumSpecGroups = function() return 2 end
+    local said = {}
+    local p0 = NS.Print; NS.Print = function(m) said[#said + 1] = m end
+    MOCK.Fire("PLAYER_LOGIN")
+    local a = Rot.New("Single", 1); a.steps[1] = Step({ spell = "Lightning Bolt", usable = false, ready = false })
+    local b = Rot.New("AoE", 1); b.steps[1] = Step({ spell = "Earth Shock", usable = false, ready = false })
+    local s2 = Rot.New("Heal", 2); s2.steps[1] = Step({ spell = "Flame Shock", usable = false, ready = false })
+    G.Update(); assert(MOCK.Glow("ActionButton2") == "glow" and MOCK.Glow("ActionButton3") == "")
+    SPEC = 2; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+    G.Update(); assert(MOCK.Glow("ActionButton2") == "" and MOCK.Glow("ActionButton3") == "glow", "the other spec's")
+    assert(said[#said]:find("Heal", 1, true), tostring(said[#said]))
+    SPEC = 1; MOCK.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+    ProcThis_NextRotation(); assert(Rot.Current() == b)
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton2") == "")
+    ProcThis_NextRotation(); assert(Rot.Current() == nil and said[#said]:find("off", 1, true), "past the last: off")
+    ProcThis_NextRotation(); assert(Rot.Current() == a, "then the first")
+    ProcThis_ToggleRotation(); assert(Rot.Current() == nil)
+    ProcThis_ToggleRotation(); assert(Rot.Current() == a, "back on: the last one")
+    SlashCmdList.PROCTHIS("rotation aoe"); assert(Rot.Current() == b, "by name")
+    SlashCmdList.PROCTHIS("rotation off"); assert(Rot.Current() == nil)
+    SlashCmdList.PROCTHIS("rotation nope"); assert(said[#said]:find("no rotation", 1, true))
+    assert(BINDING_NAME_PROCTHIS_NEXT_ROTATION and BINDING_HEADER_PROCTHIS)
+    NS.Print = p0
+    """
+
+@test("rotations (2.10.0): the page and the step window - Add step opens a draft (Apply adds it, Cancel doesn't); your bars follow the draft")
+def _():
+    """
+    MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+    Rot = NS.Rotation
+    wipe(NS.db.rules)
+    function Step(f) local s = Rot.NewStep(f.spell); for k, v in pairs(f) do s[k] = v end; Rot.FillStep(s); return s end
+    local p0 = NS.Print; NS.Print = function() end
+    local w = NS.OpenOptions()
+    w.Select(2)
+    local r = Rot.New("Single", 1)
+    NS.RotationUI.Refresh()
+    local ed = function() return _G.ProcThisRuleEditor end
+    NS.OpenStepEditor(r, nil, 1)
+    assert(ed()._shown and #r.steps == 0, "a draft")
+    local d = Rot.preview.step
+    d.spell = "Lightning Bolt"; d.usable = false; d.ready = false
+    G.Update(); assert(MOCK.Glow("ActionButton2") == "glow", "your bars follow the draft")
+    ed()._scripts.OnUpdate(ed(), 1)
+    ed():Hide()
+    assert(#r.steps == 0 and Rot.preview == nil, "Cancel: nothing added")
+    G.Update(); assert(MOCK.Glow("ActionButton2") == "")
+    NS.OpenStepEditor(r, nil, 1)
+    d = Rot.preview.step; d.spell = "Lightning Bolt"; d.usable = false; d.ready = false
+    ed().apply._scripts.OnClick(ed().apply, "LeftButton")
+    assert(#r.steps == 1 and r.steps[1].spell == "Lightning Bolt" and not ed()._shown, "Apply: added")
+    assert(#NS.db.rules == 0, "not a rule")
+    -- edit it: a copy, until applied
+    NS.OpenStepEditor(r, r.steps[1], 1)
+    Rot.preview.step.spell = "Earth Shock"
+    G.Update(); assert(MOCK.Glow("ActionButton4") == "glow" and MOCK.Glow("ActionButton2") == "", "the draft in its place")
+    assert(r.steps[1].spell == "Lightning Bolt")
+    ed().apply._scripts.OnClick(ed().apply, "LeftButton")
+    assert(#r.steps == 1 and r.steps[1].spell == "Earth Shock")
+    -- the page's live status
+    G.Update(); NS.RotationUI.Refresh()
+    w._scripts.OnUpdate(w, 1)
+    -- a plain rule still opens as a rule
+    NS.OpenRuleEditor(NS.NewRule())
+    ed().apply._scripts.OnClick(ed().apply, "LeftButton")
+    assert(#NS.db.rules == 1 and #r.steps == 1, "a rule again")
     NS.Print = p0
     """
 
