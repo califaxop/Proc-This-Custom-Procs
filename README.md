@@ -55,6 +55,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/pt report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Proc-This-Custom-Procs/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **2.10.1:** Characters with the same first name no longer share one list of rules
 - **2.10.0:** We've made every choice in the rule window a list that opens under it, with clearer tooltips, and added an Enemies condition
 - **2.9.1:** Ready for WoW: Forever 1.60.2: loads on 1.60.1 and 1.60.2.
 - **2.9.0:** We've added Totem and Pet conditions: glow a spell while a totem (or any totem of an element) is or isn't down, or while your pet is out or missing

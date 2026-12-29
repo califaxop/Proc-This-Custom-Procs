@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Proc This!", {
+  { "2.10.1", {
+    "We've fixed characters with the same first name sharing one list of rules: WoW: Forever names have a surname, and rules are now kept by full name. The shared list goes back to the character whose spells it's for (a Shaman's rules to the Shaman, not to a Warrior of the same name); until then it's under Settings > Copy from.",
+  } },
   { "2.10.0", {
     "We've made every choice in the rule window a list: click a condition, its target, a comparison or a look setting and pick from the list that opens under it (click it again to close it). Lists are in alphabetical and number order.",
     "We've rewritten the rule window's tooltips: each one has a short title and line, then every choice on a line of its own.",

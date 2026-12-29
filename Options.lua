@@ -1213,13 +1213,18 @@ ev:SetScript("OnEvent", function(_, event, arg1)
   elseif event == "PLAYER_LOGIN" then
     lastSpec = ns.ActiveSpec()   -- (2.8.0: swaps from here on say which list your bars follow)
     -- a character's first login: its rules from the old shared list (once its spellbook is in)
+    -- (2.10.1) a list from before 2.10.1 shared by characters of one first name: this one's?
+    local okC, eC = pcall(ns.ClaimOldList, false)
+    if not okC then ns.Print("start-up error: " .. tostring(eC)) end
     local okS, eS = pcall(ns.SetUpCharacter, false)
     if not okS then ns.Print("start-up error: " .. tostring(eS)) end
-    if ns.char and ns.char.fresh then
+    local waitOld = ns.char and ns.OldCharKey() and ProcThisDB.chars[ns.OldCharKey()] and #(ns.char.rules or {}) + #(ns.char.rules2 or {}) == 0
+    if ns.char and (ns.char.fresh or waitOld) then
       local sc = CreateFrame("Frame")
       sc:RegisterEvent("SPELLS_CHANGED")
       sc:SetScript("OnEvent", function(self)
         self:UnregisterAllEvents()
+        pcall(ns.ClaimOldList, true)
         pcall(ns.SetUpCharacter, true)
         if ns.Glow.Update then pcall(ns.Glow.Update) end
         if ui and win and win:IsShown() then ui.Refresh() end

@@ -1710,5 +1710,79 @@ def _():
     local r = f:GetBackdropColor(); assert(r == 1)
     """
 
+# ---------------------------------------------------------------------------------------------
+# 2.10.1: WoW: Forever names have a surname; the list keyed by first name alone was shared
+# ---------------------------------------------------------------------------------------------
+FOREVER_TWO = r"""
+KNOWN = {}
+C_SpellBook = { FindSpellBookSlotForSpell = function(n) return KNOWN[n] and 1 or nil end }
+IsPlayerSpell = function() return false end
+IsSpellKnown = function() return false end
+GetRealmName = function() return "" end
+ProcThisDB = { nextRuleId = 50, chars = {
+  -- (what 2.10.0 and before saved: two characters named Califax, one list; the class is the last one's)
+  ["Califax-"] = { class = "WARRIOR", name = "Califax",
+    rules = { { id = 1, spell = "Flame Shock", auras = {} }, { id = 2, spell = "Stormstrike", auras = {} },
+              { id = 3, spell = "Earth Shock", auras = {} }, { id = 4, spell = "Elemental Shield", auras = {} } },
+    rules2 = { { id = 5, spell = "Lightning Bolt", auras = { { kind = "rule", rule = 1 } } } } },
+  ["Palifax-"] = { class = "PALADIN", rules = {} } } }
+"""
+
+@test("names (2.10.1): a Warrior named Califax Ironbane gets its own list, not the Shaman's; the old one stays for its owner",
+      saved=FOREVER_TWO + r"""
+UnitName = function(u) if u == "player" then return "Califax", "Ironbane" end return MOCK.targetName end
+UnitClass = function() return "Warrior", "WARRIOR" end
+KNOWN = { ["Heroic Strike"] = true, ["Rend"] = true }
+""")
+def _():
+    """
+    MOCK.Fire("SPELLS_CHANGED")   -- (the spellbook in: the last try)
+    assert(NS.FullName() == "Califax Ironbane" and NS.CharKey() == "Califax Ironbane-", NS.CharKey())
+    assert(NS.OldCharKey() == "Califax-")
+    assert(#NS.char.rules == 0 and #(NS.char.rules2 or {}) == 0, "the Warrior starts with no rules of the Shaman's")
+    assert(ProcThisDB.chars["Califax Ironbane-"] == NS.char and NS.char.class == "WARRIOR" and NS.char.name == "Califax Ironbane")
+    local old = ProcThisDB.chars["Califax-"]
+    assert(old and #old.rules == 4 and #old.rules2 == 1 and old.shared, "the shared list is kept, for the Shaman")
+    -- Copy from names it
+    local seen
+    for _, o in ipairs(NS.OtherCharacters()) do if o[1] == "Califax-" then seen = o[2] end end
+    assert(seen and seen:find("Califax, shared before 2.10.1", 1, true) and not seen:find("Califax-", 1, true), tostring(seen))
+    for _, o in ipairs(NS.OtherCharacters()) do assert(not o[2]:find("Palifax-", 1, true), "no trailing dash: " .. o[2]) end
+    """
+
+@test("names (2.10.1): the Shaman named Califax Stormcaller takes the shared list back (its spells), both talent specs, Rule rows intact",
+      saved=FOREVER_TWO + r"""
+UnitName = function(u) if u == "player" then return "Califax", "Stormcaller" end return MOCK.targetName end
+KNOWN = { ["Flame Shock"] = true, ["Stormstrike"] = true, ["Earth Shock"] = true, ["Lightning Bolt"] = true }
+""")
+def _():
+    """
+    assert(NS.CharKey() == "Califax Stormcaller-")
+    assert(ProcThisDB.chars["Califax-"] == nil, "moved, not copied")
+    local me = ProcThisDB.chars["Califax Stormcaller-"]
+    assert(me == NS.char and #me.rules == 4 and me.rules[1].spell == "Flame Shock" and #me.rules2 == 1)
+    assert(me.rules2[1].auras[1].rule == 1, "Rule rows still point at their rule")
+    assert(me.class == "SHAMAN" and me.name == "Califax Stormcaller" and not me.shared and not me.fresh)
+    assert(NS.ActiveRules() == me.rules and NS.db.rules == me.rules, "the bars and the Rules tab follow it")
+    """
+
+@test("names (2.10.1): the spellbook still loading at login - the Shaman waits for it, then takes its list",
+      saved=FOREVER_TWO + r"""
+UnitName = function(u) if u == "player" then return "Califax", "Stormcaller" end return MOCK.targetName end
+""")
+def _():
+    """
+    assert(ProcThisDB.chars["Califax-"], "nothing fits yet: not decided")
+    KNOWN = { ["Flame Shock"] = true, ["Stormstrike"] = true }
+    MOCK.Fire("SPELLS_CHANGED")
+    assert(ProcThisDB.chars["Califax-"] == nil and #NS.char.rules == 4, "taken once the spellbook is in")
+    """
+
+@test("names (2.10.1): a client without surnames keeps its keys (Name-Realm), nothing to move")
+def _():
+    """
+    assert(NS.CharKey() == "Tester-Realm" and NS.OldCharKey() == nil and NS.ClaimOldList(true) == false)
+    """
+
 print(f"\n{count - len(failures)}/{count} passed")
 sys.exit(1 if failures else 0)

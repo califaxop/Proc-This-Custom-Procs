@@ -314,10 +314,27 @@ function ns.ViewSpec() return ns.viewSpec or ns.ActiveSpec() end
 function ns.ActiveRules() return ns.SpecRules(ns.ActiveSpec()) end
 -- is the list you're looking at the one your bars follow?
 function ns.ViewingActive() return ns.ViewSpec() == ns.ActiveSpec() end
+-- (2.10.1) WoW: Forever names have a surname, and UnitName gives it as its second value (Blizzard's
+-- own NameUtil.FormatUnitNameForDisplay on Forever: name .. " " .. surname); the realm is empty.
+-- Before 2.10.1 the key was the first name alone, so two characters named Califax shared one
+-- list ("Califax-"). Now: "Califax Ironbane-" (with the realm after the "-" where there is one).
+function ns.FullName()
+  local name, second = nil, nil
+  if UnitName then name, second = UnitName("player") end
+  if not ns.Readable(name) or type(name) ~= "string" or name == "" then name = "?" end
+  if ns.Readable(second) and type(second) == "string" and second ~= "" then name = name .. " " .. second end
+  return name
+end
 function ns.CharKey()
-  local name = UnitName and UnitName("player") or "?"
   local realm = GetRealmName and GetRealmName() or ""
-  return format("%s-%s", tostring(name), tostring(realm))
+  return format("%s-%s", ns.FullName(), tostring(realm))
+end
+-- the key a character had before 2.10.1 (first name only): nil when it's the same as now
+function ns.OldCharKey()
+  local name = UnitName and UnitName("player")
+  if not ns.Readable(name) or type(name) ~= "string" or name == "" then return nil end
+  local old = format("%s-%s", name, tostring(GetRealmName and GetRealmName() or ""))
+  return old ~= ns.CharKey() and old or nil
 end
 
 function ns.LoadDB()
@@ -341,7 +358,7 @@ function ns.LoadDB()
   local me = ProcThisDB.chars[key]
   if type(me) ~= "table" then me = { rules = {}, fresh = true }; ProcThisDB.chars[key] = me end
   me.class = UnitClass and select(2, UnitClass("player")) or me.class
-  me.name = UnitName and UnitName("player") or me.name
+  me.name = ns.FullName()
   ns.char = me
   ns.db = setmetatable({}, {
     __index = function(_, k) if k == "rules" then return ns.SpecRules(ns.ViewSpec()) end return ProcThisDB[k] end,
@@ -455,6 +472,45 @@ function ns.AddRuleCopies(src, keep)
   return #added
 end
 
+-- (2.10.1) Before 2.10.1 characters with the same first name shared one list (ns.OldCharKey). At
+-- a character's first login since, that list becomes its own when its spells are this character's:
+-- at least a third of its spell rules are in this character's spellbook (ns.RuleFits; item rules
+-- fit anyone, so they count only in a list of items alone) - a Shaman's list goes to
+-- the Shaman, not to a Warrior of the same name. Otherwise it stays as it is, for the character it
+-- belongs to, and can be copied (Settings > Copy from). The spellbook can still be loading at
+-- login: until something fits it waits for it (final = last try). Returns true when it took it.
+function ns.ClaimOldList(final)
+  local me, old = ns.char, ns.OldCharKey()
+  if not (me and old) then return false end
+  local theirs = ProcThisDB.chars[old]
+  if type(theirs) ~= "table" or theirs == me then return false end
+  if #(me.rules or {}) + #(me.rules2 or {}) > 0 then return false end   -- (this one has its own now)
+  -- (spell rules only when there are any: an item rule - a trinket, a potion - fits anyone)
+  local total, fits, spells, spellFits = 0, 0, 0, 0
+  for _, list in ipairs({ theirs.rules or {}, theirs.rules2 or {} }) do
+    for _, r in ipairs(list) do
+      local fit = ns.RuleFits(r)
+      total = total + 1; if fit then fits = fits + 1 end
+      if not ns.RuleItem(r) then spells = spells + 1; if fit then spellFits = spellFits + 1 end end
+    end
+  end
+  if total == 0 then return false end
+  if spells > 0 then total, fits = spells, spellFits end
+  if fits == 0 and not final then return false end
+  theirs.shared = true   -- (shared by your characters of that first name: Copy from says so)
+  if fits == 0 or fits * 3 < total then return false end
+  ProcThisDB.chars[old] = nil
+  theirs.shared, theirs.fresh = nil, nil
+  theirs.class = UnitClass and select(2, UnitClass("player")) or theirs.class
+  theirs.name = ns.FullName()
+  ProcThisDB.chars[ns.CharKey()] = theirs
+  ns.char = theirs
+  ns.EnsureRuleIds()
+  ns.Print(format("rules are now kept by full name (two characters named %s shared one list). This one has its rules back.",
+    tostring(UnitName("player"))))
+  return true
+end
+
 -- A character's first login: the rules it would use, from the old shared list (or the example).
 -- The spellbook can still be loading at login: when nothing fits, it waits for it (final = last try).
 function ns.SetUpCharacter(final)
@@ -488,9 +544,11 @@ function ns.OtherCharacters()
       local me = c == ns.char
       local function add(spec, n)
         if n == 0 or (me and spec == ns.ViewSpec()) then return end
-        local who = me and "This character" or key
+        -- ("Name-" with no realm: just the name; a list from before 2.10.1 shared by a first name says so)
+        local who = me and "This character" or (key:gsub("%-$", ""))
+        if c.shared and not me then who = who .. ", shared before 2.10.1" end
         local label = (n2 > 0 or spec == 2 or me) and format("%s, %s talents (%d)", who, ns.SPEC_NAMES[spec], n)
-          or format("%s (%d)", key, n)
+          or format("%s (%d)", who, n)
         local e = { spec == 2 and (key .. "|2") or key, label, n }
         if me then mine[#mine + 1] = e else out[#out + 1] = e end
       end
